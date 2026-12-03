@@ -1,6 +1,5 @@
 package com.windstrom5.rebit.streaming
 
-import android.util.Base64
 import kotlinx.coroutines.delay
 import org.json.JSONObject
 
@@ -123,7 +122,7 @@ class TidalClient(private val store: StreamingCredentialStore) {
         if (!mime.contains("tidal.bts")) {
             throw StreamingException("Tidal returned a segmented (DASH) stream for this track, which isn't supported yet.")
         }
-        val manifest = JSONObject(String(Base64.decode(json.getString("manifest"), Base64.DEFAULT), Charsets.UTF_8))
+        val manifest = JSONObject(String(java.util.Base64.getMimeDecoder().decode(json.getString("manifest")), Charsets.UTF_8))
         val url = manifest.optJSONArray("urls")?.optString(0)?.takeIf { it.isNotEmpty() }
             ?: throw StreamingException("Tidal did not return a stream URL for this track.")
         val codec = manifest.optString("codecs").lowercase()
@@ -178,7 +177,7 @@ class TidalClient(private val store: StreamingCredentialStore) {
         val id = store.get(K_CLIENT_ID)
         val secret = store.get(K_CLIENT_SECRET)
         if (id.isNullOrEmpty() || secret.isNullOrEmpty()) return emptyMap()
-        val basic = Base64.encodeToString("$id:$secret".toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
+        val basic = java.util.Base64.getEncoder().encodeToString("$id:$secret".toByteArray(Charsets.UTF_8))
         return mapOf("Authorization" to "Basic $basic")
     }
 

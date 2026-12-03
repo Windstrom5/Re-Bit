@@ -21,3 +21,6 @@ keystore.properties
 
 # Stray console capture
 tallDebug
+
+# Steinberg ASIO SDK: downloaded locally, never committed (Steinberg licence / GPLv3)
+/desktop-audio/third_party/

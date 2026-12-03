@@ -43,4 +43,4 @@ For Google Play, build a bundle instead: `gradlew bundleFullRelease` (Play also 
 ## Every release
 
 Raise `versionCode` in `app/build.gradle.kts` by 1 (Android refuses to update to the same or a
-lower number) and change `versionName` (currently `1.0.0-beta.1`).
+lower number) and change `versionName` (currently `1.0.0-beta.2`).

@@ -8,12 +8,15 @@ import com.windstrom5.rebit.domain.model.PcmFormat
  * Only [QOBUZ] and [TIDAL] hand out plain (non-DRM) FLAC, so only those can be
  * routed through the bit-perfect USB engine. [SPOTIFY] never exposes decodable
  * audio to third-party apps — it is supported as a remote control for the
- * official Spotify app (see [SpotifyClient]) and is NOT bit-perfect.
+ * official Spotify app (see [SpotifyClient]) and is NOT bit-perfect. [APPLE_MUSIC] is the
+ * same: its audio is FairPlay-protected, so Re:Bit searches the catalogue and hands the song
+ * to the Apple Music app (see [AppleMusicClient]).
  */
 enum class StreamingProvider(val id: String, val displayName: String, val bitPerfectCapable: Boolean) {
     QOBUZ("qobuz", "Qobuz", true),
     TIDAL("tidal", "Tidal", true),
-    SPOTIFY("spotify", "Spotify", false);
+    SPOTIFY("spotify", "Spotify", false),
+    APPLE_MUSIC("applemusic", "Apple Music", false);
 
     companion object {
         fun fromId(id: String): StreamingProvider? = entries.firstOrNull { it.id == id }
@@ -31,13 +34,16 @@ data class StreamTrack(
     val artworkUrl: String?,
     val maxSampleRateHz: Int,
     val maxBitDepth: Int,
-    val streamable: Boolean = true
+    val streamable: Boolean = true,
+    /** Where the provider's own app plays it (Apple Music); null for tracks Re:Bit plays itself. */
+    val externalUrl: String? = null
 ) {
     /** Synthetic path stored in [com.windstrom5.rebit.domain.model.AudioTrackModel.filePath]. */
     val uri: String get() = StreamSourceResolver.buildUri(provider, remoteId)
 
     val qualityLabel: String
         get() = when {
+            provider == StreamingProvider.APPLE_MUSIC -> "Plays in Apple Music"
             maxBitDepth <= 0 -> "Lossy"
             maxBitDepth > 16 || maxSampleRateHz > 48_000 ->
                 "${maxBitDepth}-bit / ${formatKhz(maxSampleRateHz)} kHz"

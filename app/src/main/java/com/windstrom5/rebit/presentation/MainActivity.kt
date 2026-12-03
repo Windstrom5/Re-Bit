@@ -286,9 +286,9 @@ private fun CustomBottomBar(
                 icon = { Icon(destination.icon, contentDescription = destination.label) },
                 label = { Text(destination.label, style = MaterialTheme.typography.labelSmall, maxLines = 1) },
                 colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = SignalBlue,
-                    selectedTextColor = SignalBlue,
-                    indicatorColor = SignalBlue.copy(alpha = 0.16f),
+                    selectedIconColor = HifiBrass,
+                    selectedTextColor = HifiBrass,
+                    indicatorColor = HifiBrass.copy(alpha = 0.16f),
                     unselectedIconColor = TextSecondary,
                     unselectedTextColor = TextSecondary
                 )

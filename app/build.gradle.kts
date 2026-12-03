@@ -29,9 +29,9 @@ android {
         applicationId = "com.windstrom5.rebit"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
+        versionCode = 2
         // First public beta. Bump versionCode on every release; keep "-beta.N" until 1.0.0 final.
-        versionName = "1.0.0-beta.1"
+        versionName = "1.0.0-beta.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -131,6 +131,7 @@ dependencies {
     implementation(project(":core-model"))
     implementation(project(":core-analysis"))
     implementation(project(":core-usb"))
+    implementation(project(":core-audio"))
 
     // Core / Kotlin
     implementation(libs.androidx.core.ktx)

@@ -91,11 +91,13 @@ import org.koin.androidx.compose.koinViewModel
 private val QobuzAccent = Color(0xFF2BA4F0)
 private val TidalAccent = Color(0xFF22D3EE)
 private val SpotifyAccent = Color(0xFF1DB954)
+private val AppleMusicAccent = Color(0xFFFA2D48)
 
 private fun StreamingProvider.accent(): Color = when (this) {
     StreamingProvider.QOBUZ -> QobuzAccent
     StreamingProvider.TIDAL -> TidalAccent
     StreamingProvider.SPOTIFY -> SpotifyAccent
+    StreamingProvider.APPLE_MUSIC -> AppleMusicAccent
 }
 
 @Composable
@@ -202,6 +204,7 @@ fun StreamingScreen(
                         StreamingProvider.QOBUZ -> QobuzSetupCard(viewModel, ui.signingIn)
                         StreamingProvider.TIDAL -> TidalSetupCard(viewModel, ui.signingIn, ui.tidalCode)
                         StreamingProvider.SPOTIFY -> SpotifySetupCard(viewModel)
+                        StreamingProvider.APPLE_MUSIC -> AppleMusicSetupCard(viewModel, ui.signingIn)
                     }
                 }
             } else {
@@ -236,6 +239,14 @@ fun StreamingScreen(
                         NoticeCard(
                             "Plays in the Spotify app, not bit-perfect",
                             "Spotify never gives other apps its audio, so tracks you pick here are started in the official Spotify app and use Android's normal audio path."
+                        )
+                    }
+                }
+                if (provider == StreamingProvider.APPLE_MUSIC) {
+                    item(key = "apple-note") {
+                        NoticeCard(
+                            "Plays in Apple Music, not bit-perfect",
+                            "Apple Music is DRM-protected, so tracks you pick here open in the Apple Music app and use Android's normal audio path."
                         )
                     }
                 }
@@ -443,6 +454,27 @@ private fun SpotifySetupCard(vm: StreamingViewModel) {
         Field("Client id", clientId, { clientId = it }, SpotifyAccent)
         PrimaryButton("Sign in with Spotify", SpotifyAccent, busy = false, enabled = clientId.isNotBlank()) {
             vm.signInSpotify(clientId)
+        }
+    }
+}
+
+@Composable
+private fun AppleMusicSetupCard(vm: StreamingViewModel, busy: Boolean) {
+    var teamId by remember { mutableStateOf(vm.savedAppleTeamId) }
+    var keyId by remember { mutableStateOf(vm.savedAppleKeyId) }
+    var p8 by remember { mutableStateOf("") }
+    var storefront by remember { mutableStateOf(vm.savedAppleStorefront) }
+    SetupCard(
+        accent = AppleMusicAccent,
+        title = "Connect Apple Music",
+        body = "Search uses your own MusicKit key (Apple Developer account, Keys, MusicKit). Tracks open in the Apple Music app: it's DRM, so it is never bit-perfect.",
+    ) {
+        Field("Team ID", teamId, { teamId = it }, AppleMusicAccent)
+        Field("Key ID", keyId, { keyId = it }, AppleMusicAccent)
+        Field("Private key (paste the .p8 contents)", p8, { p8 = it }, AppleMusicAccent, secret = true)
+        Field("Storefront (country code, e.g. us, id)", storefront, { storefront = it }, AppleMusicAccent)
+        PrimaryButton("Connect", AppleMusicAccent, busy, enabled = teamId.isNotBlank() && keyId.isNotBlank() && p8.isNotBlank()) {
+            vm.connectAppleMusic(teamId, keyId, p8, storefront)
         }
     }
 }

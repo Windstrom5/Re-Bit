@@ -50,6 +50,9 @@ class StreamingViewModel(
     val savedQobuzAppId get() = manager.qobuz.savedAppId
     val savedTidalClientId get() = manager.tidal.savedClientId
     val savedSpotifyClientId get() = manager.spotify.savedClientId
+    val savedAppleTeamId get() = manager.appleMusic.savedTeamId
+    val savedAppleKeyId get() = manager.appleMusic.savedKeyId
+    val savedAppleStorefront get() = manager.appleMusic.storefront
 
     private var tidalLoginJob: Job? = null
 
@@ -87,7 +90,11 @@ class StreamingViewModel(
         viewModelScope.launch {
             _state.update { it.copy(playingUri = track.uri, message = null) }
             try {
-                if (track.provider == StreamingProvider.SPOTIFY) {
+                val external = track.externalUrl
+                if (external != null) {
+                    // Apple Music: DRM, so the Apple Music app plays it (not bit-perfect).
+                    _openUrl.tryEmit(external)
+                } else if (track.provider == StreamingProvider.SPOTIFY) {
                     // Spotify: the official app plays it — not bit-perfect, by design.
                     manager.spotify.playInSpotifyApp(track.remoteId)
                 } else {
@@ -142,6 +149,10 @@ class StreamingViewModel(
         } catch (e: IllegalArgumentException) {
             _state.update { it.copy(message = e.message) }
         }
+    }
+
+    fun connectAppleMusic(teamId: String, keyId: String, privateKeyP8: String, storefront: String) {
+        launchSignIn { manager.appleMusic.configure(teamId, keyId, privateKeyP8, storefront) }
     }
 
     fun signOut(provider: StreamingProvider) {

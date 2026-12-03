@@ -17,9 +17,9 @@ object AudioDecoders {
         dsdOutput: DsdDecoder.Output = DsdDecoder.Output.PCM
     ): AudioDecoder = when (format) {
         AudioFileFormat.FLAC -> FlacDecoder(context)
-        AudioFileFormat.WAV -> WavDecoder(context)
-        AudioFileFormat.AIFF -> AiffDecoder(context)
-        AudioFileFormat.DSF, AudioFileFormat.DFF -> DsdDecoder(context, dsdOutput)
+        AudioFileFormat.WAV -> WavDecoder(AndroidSourceOpener(context))
+        AudioFileFormat.AIFF -> AiffDecoder(AndroidSourceOpener(context))
+        AudioFileFormat.DSF, AudioFileFormat.DFF -> DsdDecoder(AndroidSourceOpener(context), dsdOutput)
         AudioFileFormat.ALAC, AudioFileFormat.AAC, AudioFileFormat.MP3,
         AudioFileFormat.OPUS, AudioFileFormat.VORBIS -> MediaCodecDecoder(context)
     }

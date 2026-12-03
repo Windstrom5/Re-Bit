@@ -27,7 +27,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.windstrom5.rebit.presentation.theme.SignalBlue
+import com.windstrom5.rebit.presentation.theme.HifiBrass
 import com.windstrom5.rebit.presentation.theme.SurfacePanelHigh
 import com.windstrom5.rebit.presentation.theme.TextPrimary
 import com.windstrom5.rebit.presentation.theme.TextSecondary
@@ -89,7 +89,7 @@ fun MiniPlayerBar(
                     Icon(
                         if (state.playback.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
                         if (state.playback.isPlaying) "Pause" else "Play",
-                        tint = SignalBlue,
+                        tint = HifiBrass,
                         modifier = Modifier.size(28.dp)
                     )
                 }
@@ -100,7 +100,7 @@ fun MiniPlayerBar(
             LinearProgressIndicator(
                 progress = { (state.playback.positionMs.toFloat() / duration).coerceIn(0f, 1f) },
                 modifier = Modifier.fillMaxWidth().height(2.dp),
-                color = SignalBlue,
+                color = HifiBrass,
                 trackColor = Color.Transparent
             )
         }

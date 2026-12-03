@@ -176,7 +176,7 @@ class SincResampler(
         const val PHASES = 512
 
         /** Zeroth-order modified Bessel function of the first kind (series expansion). */
-        internal fun besselI0(x: Double): Double {
+        fun besselI0(x: Double): Double {
             var sum = 1.0
             var term = 1.0
             val halfX = x / 2.0

@@ -6,15 +6,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
 private val DarkColors = darkColorScheme(
-    primary = SignalBlue,
+    primary = HifiBrass,
     onPrimary = TextOnAccent,
-    primaryContainer = SignalBlueDim,
+    primaryContainer = HifiBrassDim,
     onPrimaryContainer = TextPrimary,
     secondary = HifiBrass,
     onSecondary = TextOnAccent,
     secondaryContainer = HifiBrassDim,
     onSecondaryContainer = TextPrimary,
-    tertiary = SignalTeal,
+    tertiary = HifiBrass,
     onTertiary = TextOnAccent,
     background = BackgroundInk,
     onBackground = TextPrimary,

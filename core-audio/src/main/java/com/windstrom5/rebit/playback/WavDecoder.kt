@@ -1,7 +1,5 @@
 package com.windstrom5.rebit.playback
 
-import android.content.Context
-import android.net.Uri
 import com.windstrom5.rebit.domain.model.PcmFormat
 import java.io.InputStream
 
@@ -10,46 +8,29 @@ import java.io.InputStream
  * chunk and streaming its bytes through completely unmodified. This is the most
  * direct possible bit-perfect path from file to DAC (Section 3.4, WavDecoder).
  */
-class WavDecoder(private val context: Context) : AudioDecoder {
+class WavDecoder(private val opener: SourceOpener) : AudioDecoder {
 
     private var inputStream: InputStream? = null
     private var bytesRemainingInDataChunk: Long = 0
 
     // Retained from open() so seek() can reopen and relocate the data chunk
     // without needing the caller to call open() again first.
-    private var uri: Uri? = null
+    private var uri: String? = null
     private var dataChunkSizeBytes: Long = 0
     private var bytesPerFrame: Int = 0
     private var sampleRateForSeek: Int = 0
 
     override fun open(uriString: String): PcmFormat {
-        val parsedUri = if (uriString.startsWith("/") && !uriString.startsWith("content://") && !uriString.startsWith("file://")) {
-            Uri.fromFile(java.io.File(uriString))
-        } else {
-            Uri.parse(uriString)
-        }
-        uri = parsedUri
-        val format = openAndLocateDataChunk(parsedUri)
+        uri = uriString
+        val format = openAndLocateDataChunk(uriString)
         return format
     }
 
     /** Parses the RIFF header and chunk list, leaving [inputStream] positioned
      *  at the start of PCM data and [bytesRemainingInDataChunk] / [dataChunkSizeBytes]
      *  set to the data chunk's full size. Used by both [open] and [seek]. */
-    private fun openAndLocateDataChunk(target: Uri): PcmFormat {
-        val stream = if (target.scheme == "file") {
-            val file = java.io.File(target.path ?: target.schemeSpecificPart)
-            if (file.exists()) java.io.FileInputStream(file)
-            else context.contentResolver.openInputStream(target) ?: error("Unable to open $target")
-        } else {
-            try {
-                context.contentResolver.openInputStream(target)
-            } catch (_: Exception) {
-                if (target.path != null && java.io.File(target.path!!).exists()) {
-                    java.io.FileInputStream(java.io.File(target.path!!))
-                } else null
-            } ?: error("Unable to open $target")
-        }
+    private fun openAndLocateDataChunk(target: String): PcmFormat {
+        val stream = opener.open(target) ?: error("Unable to open $target")
         inputStream = stream
 
         val riffHeader = ByteArray(12)
@@ -102,7 +83,7 @@ class WavDecoder(private val context: Context) : AudioDecoder {
     }
 
     /**
-     * WAV's underlying stream (from contentResolver.openInputStream) generally
+     * WAV's underlying stream (from SourceOpener) generally
      * can't seek backward, so this always reopens fresh and re-locates the data
      * chunk, then skips forward to the target byte offset — simple and correct,
      * at the cost of re-parsing a small header on every seek (cheap relative to

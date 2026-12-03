@@ -1,7 +1,5 @@
 package com.windstrom5.rebit.playback
 
-import android.content.Context
-import android.net.Uri
 import com.windstrom5.rebit.domain.model.PcmFormat
 import com.windstrom5.rebit.playback.dsd.DsdContainer
 import com.windstrom5.rebit.playback.dsd.DsdFrameReader
@@ -20,13 +18,13 @@ import java.io.InputStream
  * Seeking reopens the file and jumps to the containing block (DSF) or byte (DFF).
  */
 class DsdDecoder(
-    private val context: Context,
+    private val opener: SourceOpener,
     private val output: Output = Output.PCM
 ) : AudioDecoder {
 
     enum class Output { DOP, PCM }
 
-    private var uri: Uri? = null
+    private var uri: String? = null
     private var info: DsdInfo? = null
     private var input: InputStream? = null
     private var reader: DsdFrameReader? = null
@@ -40,8 +38,8 @@ class DsdDecoder(
 
     override fun open(uriString: String): PcmFormat {
         close()
-        val u = Uri.parse(uriString)
-        val stream = context.contentResolver.openInputStream(u)?.buffered(256 * 1024)
+        val u = uriString
+        val stream = opener.open(u)?.buffered(256 * 1024)
             ?: throw IllegalArgumentException("Cannot open DSD file: $uriString")
         val i = DsdContainer.parse(stream) ?: run {
             stream.close()
@@ -112,7 +110,7 @@ class DsdDecoder(
         // DoP needs pairs of frames; keep the marker sequence starting cleanly.
         val aligned = frame - frame % 2
         try { input?.close() } catch (_: Exception) {}
-        val stream = context.contentResolver.openInputStream(u)?.buffered(256 * 1024) ?: return
+        val stream = opener.open(u)?.buffered(256 * 1024) ?: return
         DsdContainer.skipFully(stream, DsdFrameReader.seekOffset(i, aligned))
         input = stream
         reader = DsdFrameReader(i, stream, aligned)

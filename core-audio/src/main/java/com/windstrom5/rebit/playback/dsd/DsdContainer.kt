@@ -156,7 +156,7 @@ object DsdContainer {
         return done
     }
 
-    internal fun skipFully(input: InputStream, count: Long) {
+    fun skipFully(input: InputStream, count: Long) {
         var left = count
         while (left > 0) {
             val s = input.skip(left)

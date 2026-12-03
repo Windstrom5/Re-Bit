@@ -1,6 +1,5 @@
 package com.windstrom5.rebit.streaming
 
-import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -19,9 +18,9 @@ import kotlin.coroutines.coroutineContext
  * track names, and only the most recent [MAX_FILES] are kept — older ones are
  * deleted automatically and Android may clear the cache at any time.
  */
-class StreamCache(context: Context) {
+class StreamCache(cacheRoot: File) {
 
-    private val dir = File(context.cacheDir, "stream_cache").apply { mkdirs() }
+    private val dir = File(cacheRoot, "stream_cache").apply { mkdirs() }
 
     fun fileFor(key: String): File = File(dir, "${key.replace(Regex("[^A-Za-z0-9_-]"), "_")}.flac")
 

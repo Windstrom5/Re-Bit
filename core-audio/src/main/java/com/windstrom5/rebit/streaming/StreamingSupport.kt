@@ -1,80 +1,21 @@
 package com.windstrom5.rebit.streaming
 
-import android.content.Context
-import android.security.keystore.KeyGenParameterSpec
-import android.security.keystore.KeyProperties
-import android.util.Base64
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
-import java.security.KeyStore
-import javax.crypto.Cipher
-import javax.crypto.KeyGenerator
-import javax.crypto.SecretKey
-import javax.crypto.spec.GCMParameterSpec
 
 /**
- * Stores session tokens and the developer keys the listener typed in, encrypted
- * with an AES-256-GCM key that lives in the Android Keystore (never leaves the
- * secure hardware / TEE on devices that have one).
- *
- * Passwords are never written here — they are used once to obtain a session
- * token and then discarded.
+ * Where a platform keeps session tokens and the developer keys the listener typed in:
+ * the Android Keystore on mobile, a DPAPI-protected file on Windows. Passwords are never
+ * stored, only used once to obtain a session token.
  */
-class StreamingCredentialStore(context: Context) {
-
-    private val prefs = context.applicationContext
-        .getSharedPreferences("streaming_secure_store", Context.MODE_PRIVATE)
-
-    fun put(name: String, value: String) {
-        val cipher = Cipher.getInstance(TRANSFORM)
-        cipher.init(Cipher.ENCRYPT_MODE, secretKey())
-        val blob = cipher.iv + cipher.doFinal(value.toByteArray(Charsets.UTF_8))
-        prefs.edit().putString(name, Base64.encodeToString(blob, Base64.NO_WRAP)).apply()
-    }
-
-    fun get(name: String): String? {
-        val stored = prefs.getString(name, null) ?: return null
-        return try {
-            val blob = Base64.decode(stored, Base64.NO_WRAP)
-            val cipher = Cipher.getInstance(TRANSFORM)
-            cipher.init(Cipher.DECRYPT_MODE, secretKey(), GCMParameterSpec(128, blob, 0, IV_BYTES))
-            String(cipher.doFinal(blob, IV_BYTES, blob.size - IV_BYTES), Charsets.UTF_8)
-        } catch (_: Exception) {
-            // Key was invalidated (e.g. lock-screen reset) — treat as signed out.
-            prefs.edit().remove(name).apply()
-            null
-        }
-    }
-
-    fun remove(vararg names: String) {
-        prefs.edit().apply { names.forEach { remove(it) } }.apply()
-    }
-
-    private fun secretKey(): SecretKey {
-        val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        (ks.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }
-        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
-        generator.init(
-            KeyGenParameterSpec.Builder(
-                KEY_ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
-            )
-                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                .setKeySize(256)
-                .build()
-        )
-        return generator.generateKey()
-    }
-
-    private companion object {
-        const val KEY_ALIAS = "bitperfectusb_streaming_key"
-        const val TRANSFORM = "AES/GCM/NoPadding"
-        const val IV_BYTES = 12
-    }
+interface StreamingCredentialStore {
+    fun put(name: String, value: String)
+    fun get(name: String): String?
+    fun remove(vararg names: String)
 }
 
 /** Error from a streaming service, with the provider's own message where it gave one. */
@@ -84,8 +25,9 @@ class StreamingException(
     val errorCode: String? = null
 ) : Exception(message)
 
-internal object StreamingHttp {
-    private const val USER_AGENT = "BitPerfectUSB/1.0 (Android)"
+object StreamingHttp {
+    /** Set once at start-up by each app ("Re:Bit/1.0 (Android)", "Re:Bit/1.0 (Windows)"). */
+    @Volatile var userAgent = "Re:Bit/1.0"
 
     fun enc(value: String): String = URLEncoder.encode(value, "UTF-8")
 
@@ -104,7 +46,7 @@ internal object StreamingHttp {
             requestMethod = method
             connectTimeout = 15_000
             readTimeout = 25_000
-            setRequestProperty("User-Agent", USER_AGENT)
+            setRequestProperty("User-Agent", userAgent)
             setRequestProperty("Accept", "application/json")
             headers.forEach { (k, v) -> setRequestProperty(k, v) }
         }
@@ -148,5 +90,5 @@ internal object StreamingHttp {
 }
 
 /** `optString` that returns null instead of "" for missing/null keys. */
-internal fun JSONObject.optStringOrNull(key: String): String? =
+fun JSONObject.optStringOrNull(key: String): String? =
     if (isNull(key)) null else optString(key).takeIf { it.isNotEmpty() }

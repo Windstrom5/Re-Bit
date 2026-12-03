@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -195,24 +196,7 @@ internal fun NowPlayingContent(
         modifier = modifier
             .fillMaxSize()
             .background(BackgroundInk)
-            .drawBehind {
-                drawRect(
-                    Brush.verticalGradient(
-                        0f to colors.glow.copy(alpha = 0.55f),
-                        0.5f to colors.deep.copy(alpha = 0.35f),
-                        1f to Color.Transparent
-                    )
-                )
-                drawCircle(
-                    Brush.radialGradient(
-                        listOf(colors.accent.copy(alpha = 0.20f), Color.Transparent),
-                        center = Offset(size.width / 2f, size.height * 0.22f),
-                        radius = size.width * 0.8f
-                    ),
-                    radius = size.width * 0.8f,
-                    center = Offset(size.width / 2f, size.height * 0.22f)
-                )
-            }
+            .liveArtworkBackground(colors, playing = state.playback.isPlaying)
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
     ) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -310,18 +294,12 @@ private fun TopBar(state: PlayerUiState, colors: PlayerColors, actions: NowPlayi
         Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp, top = 8.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                "NOW PLAYING",
-                style = MaterialTheme.typography.labelSmall,
-                color = TextSecondary,
-                letterSpacing = 2.sp
-            )
+        Box(Modifier.weight(1f)) {
             if (state.queueTotalTracks > 1) {
                 Text(
                     "${state.queuePosition} of ${state.queueTotalTracks}",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = TextPrimary.copy(alpha = 0.8f)
+                    style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                    color = TextSecondary
                 )
             }
         }
@@ -339,32 +317,23 @@ private fun TopBar(state: PlayerUiState, colors: PlayerColors, actions: NowPlayi
 @Composable
 private fun EngineChip(state: PlayerUiState, onClick: () -> Unit) {
     val (label, tint) = when {
-        state.selectedEngine == EngineType.CUSTOM_USB_DIRECT -> "BIT-PERFECT USB" to SignalTeal
-        state.dsdRemasteringEnabled -> "DSD ${state.dsdRemasterTarget.name}" to SignalBlue
-        state.selectedEngine == EngineType.ANDROID_HIRES_DIRECT -> "HI-RES DIRECT" to SignalTeal
-        state.tubeWarmthEnabled -> "TUBE WARMTH" to HifiBrass
-        else -> "ANDROID MIXER" to StatusWarn
+        state.selectedEngine == EngineType.CUSTOM_USB_DIRECT -> "Bit-perfect USB" to StatusGood
+        state.dsdRemasteringEnabled -> "DSD ${state.dsdRemasterTarget.name} remaster" to StatusWarn
+        state.selectedEngine == EngineType.ANDROID_HIRES_DIRECT -> "Hi-res direct" to StatusGood
+        state.tubeWarmthEnabled -> "Tube warmth" to StatusWarn
+        else -> "Android mixer" to StatusWarn
     }
     Row(
         Modifier
-            .clip(RoundedCornerShape(50))
-            .background(tint.copy(alpha = 0.12f))
-            .border(BorderStroke(1.dp, tint.copy(alpha = 0.45f)), RoundedCornerShape(50))
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(12.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 5.dp),
+            .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(Modifier.size(6.dp).clip(CircleShape).background(tint))
-        Spacer(Modifier.width(6.dp))
-        Text(
-            label,
-            fontFamily = TelemetryFontFamily,
-            fontWeight = FontWeight.Bold,
-            fontSize = 11.sp,
-            color = tint,
-            letterSpacing = 0.5.sp,
-            maxLines = 1
-        )
+        Box(Modifier.size(8.dp).clip(CircleShape).background(tint))
+        Spacer(Modifier.width(8.dp))
+        Text(label, style = MaterialTheme.typography.labelLarge, color = TextPrimary, maxLines = 1)
     }
 }
 
@@ -385,17 +354,12 @@ private fun CoverPage(state: PlayerUiState, colors: PlayerColors) {
             artist = track?.artist,
             isPlaying = state.playback.isPlaying,
             isLarge = true,
-            cornerRadius = 28.dp,
+            cornerRadius = 16.dp,
             modifier = Modifier
                 .fillMaxHeight()
                 .aspectRatio(1f)
                 .graphicsLayer { scaleX = scale; scaleY = scale }
-                .shadow(
-                    elevation = 24.dp,
-                    shape = RoundedCornerShape(28.dp),
-                    ambientColor = colors.accent,
-                    spotColor = colors.accent
-                )
+                .shadow(elevation = 8.dp, shape = RoundedCornerShape(16.dp))
         )
     }
 }
@@ -408,24 +372,19 @@ private fun HeroTabs(selected: Int, accent: Color, onSelect: (Int) -> Unit) {
         Triple("Wikipedia", Icons.Filled.Public, PAGE_WIKI),
         Triple("Analyzer", Icons.Filled.GraphicEq, PAGE_ANALYZER)
     )
-    Row(
-        Modifier
-            .clip(RoundedCornerShape(50))
-            .background(Color.White.copy(alpha = 0.07f))
-            .padding(3.dp)
-    ) {
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         tabs.forEach { (label, icon, page) ->
             val sel = selected == page
             val tint = if (sel) accent else TextSecondary
             Row(
                 Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(if (sel) accent.copy(alpha = 0.18f) else Color.Transparent)
+                    .heightIn(min = 40.dp)
+                    .clip(RoundedCornerShape(12.dp))
                     .clickable { onSelect(page) }
-                    .padding(horizontal = if (sel) 14.dp else 12.dp, vertical = 7.dp),
+                    .padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(icon, label, tint = tint, modifier = Modifier.size(15.dp))
+                Icon(icon, label, tint = tint, modifier = Modifier.size(18.dp))
                 if (sel) {
                     Spacer(Modifier.width(6.dp))
                     Text(label, style = MaterialTheme.typography.labelLarge, color = tint, maxLines = 1)
@@ -456,7 +415,7 @@ private fun ControlsSection(
         buildSignalPath(state)
     }
 
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         TitleBlock(track?.title, track?.artist, wiki, colors, onOpenWiki, isFavorite, track != null, actions.onToggleFavorite)
 
         val seek = rememberSeekUi(
@@ -480,15 +439,13 @@ private fun ControlsSection(
             ) {
                 Text(
                     formatTime(seek.displayedMs.toLong()),
-                    fontFamily = TelemetryFontFamily,
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                     color = TextSecondary
                 )
                 StatusChips(state, colors, durationMs, analysis)
                 Text(
                     formatTime(durationMs),
-                    fontFamily = TelemetryFontFamily,
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                     color = TextSecondary
                 )
             }
@@ -588,23 +545,17 @@ private fun StatusChips(
             MiniChip(
                 Icons.Filled.Repeat,
                 "${formatTime(state.abLoop.pointAMs ?: 0L)}–${formatTime(state.abLoop.pointBMs ?: durationMs)}",
-                HifiBrass
+                colors.accent
             )
         }
         // Only a MEASURED value is shown (the old badge displayed a constant DR14 for every track).
         val dr = analysis?.drScore
         if (dr != null) {
-            val c = if (dr >= 14) StatusGood else if (dr >= 10) colors.accent else HifiBrass
             Text(
                 "DR$dr",
-                fontFamily = TelemetryFontFamily,
-                fontWeight = FontWeight.Bold,
-                fontSize = 11.sp,
-                color = c,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(5.dp))
-                    .background(c.copy(alpha = 0.14f))
-                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                fontWeight = FontWeight.SemiBold,
+                color = if (dr >= 14) StatusGood else if (dr >= 10) TextSecondary else StatusWarn
             )
         }
     }
@@ -615,7 +566,7 @@ private fun MiniChip(icon: ImageVector, text: String, tint: Color) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, null, tint = tint, modifier = Modifier.size(12.dp))
         Spacer(Modifier.width(3.dp))
-        Text(text, fontFamily = TelemetryFontFamily, fontSize = 11.sp, color = tint, fontWeight = FontWeight.Bold)
+        Text(text, style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"), color = tint)
     }
 }
 
@@ -644,7 +595,6 @@ private fun Transport(state: PlayerUiState, colors: PlayerColors, actions: NowPl
             onClick = actions.onPlayPause,
             shape = CircleShape,
             color = colors.accent,
-            shadowElevation = 12.dp,
             modifier = Modifier.size(68.dp)
         ) {
             Box(contentAlignment = Alignment.Center) {
@@ -666,7 +616,7 @@ private fun Transport(state: PlayerUiState, colors: PlayerColors, actions: NowPl
         IconButton(onClick = actions.onOpenAbLoop, modifier = Modifier.size(48.dp)) {
             Icon(
                 Icons.Filled.Repeat, "A-B repeat",
-                tint = if (state.abLoop.isEnabled) HifiBrass else TextSecondary,
+                tint = if (state.abLoop.isEnabled) colors.accent else TextSecondary,
                 modifier = Modifier.size(24.dp)
             )
         }
@@ -709,18 +659,10 @@ private fun ToolTile(
     modifier: Modifier = Modifier
 ) {
     Column(
-        modifier.clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick).padding(vertical = 4.dp),
+        modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Box(
-            Modifier
-                .size(46.dp)
-                .clip(CircleShape)
-                .background(if (active) accent.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.07f)),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(icon, label, tint = if (active) accent else TextPrimary.copy(alpha = 0.85f), modifier = Modifier.size(22.dp))
-        }
+        Icon(icon, label, tint = if (active) accent else TextPrimary, modifier = Modifier.size(24.dp))
         Spacer(Modifier.height(4.dp))
         Text(
             label,
@@ -748,57 +690,50 @@ private fun SignalPathCard(
     val processing = state.playback.processing
     val usbDirect = state.playback.engineType == EngineType.CUSTOM_USB_DIRECT
     val bitPerfectNow = playing && usbDirect && processing.isTransparent
-    val tint = when {
-        bitPerfectNow -> SignalTeal
-        path.purity >= 95 -> SignalTeal
-        else -> HifiBrass
-    }
+    val tint = if (bitPerfectNow || path.purity >= 95) StatusGood else StatusWarn
 
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(18.dp),
-        color = Color.White.copy(alpha = 0.045f),
-        border = BorderStroke(1.dp, tint.copy(alpha = 0.28f)),
-        modifier = Modifier.fillMaxWidth()
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 12.dp)
     ) {
-        Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.GraphicEq, null, tint = tint, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        "$bitDepth-bit · ${"%.1f".format(rate / 1000.0)} kHz · ${track?.format?.name ?: "—"}",
-                        fontFamily = TelemetryFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 13.sp,
-                        color = TextPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        "$kbps kbps · ${path.verdict} · purity ${path.purity}",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = TextSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                Icon(
-                    Icons.AutoMirrored.Filled.KeyboardArrowRight, "Signal path details",
-                    tint = TextSecondary, modifier = Modifier.size(18.dp)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.GraphicEq, null, tint = tint, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    "$bitDepth-bit · ${"%.1f".format(rate / 1000.0)} kHz · ${track?.format?.name ?: "—"}",
+                    style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+                    color = TextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    "$kbps kbps · ${path.verdict} · purity ${path.purity}",
+                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                    color = TextSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
+            Icon(
+                Icons.AutoMirrored.Filled.KeyboardArrowRight, "Signal path details",
+                tint = TextSecondary, modifier = Modifier.size(18.dp)
+            )
+        }
 
-            if (track != null) {
-                Spacer(Modifier.height(12.dp))
-                com.windstrom5.rebit.presentation.components.StereoLevelMeter(
-                    levels = outputLevels,
-                    active = playing,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(10.dp))
-                SignalChainChips(state)
-            }
+        if (track != null) {
+            Spacer(Modifier.height(12.dp))
+            com.windstrom5.rebit.presentation.components.StereoLevelMeter(
+                levels = outputLevels,
+                active = playing,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(10.dp))
+            SignalChainChips(state)
         }
     }
 }
@@ -814,14 +749,14 @@ private fun SignalChainChips(state: PlayerUiState) {
             !pb.isPlaying && p.output == null ->
                 com.windstrom5.rebit.presentation.components.ChainChip("Idle", TextSecondary)
             usbDirect && p.isTransparent ->
-                com.windstrom5.rebit.presentation.components.ChainChip("Bit-perfect · USB Direct", SignalTeal, led = true)
+                com.windstrom5.rebit.presentation.components.ChainChip("Bit-perfect · USB Direct", StatusGood, led = true)
             p.isTransparent ->
-                com.windstrom5.rebit.presentation.components.ChainChip("Transparent · ${p.output ?: "Android mixer"}", SignalBlue, led = true)
+                com.windstrom5.rebit.presentation.components.ChainChip("Transparent · ${p.output ?: "Android mixer"}", StatusGood, led = true)
             else -> p.output?.let { com.windstrom5.rebit.presentation.components.ChainChip(it, TextSecondary) }
         }
-        p.resampling?.let { com.windstrom5.rebit.presentation.components.ChainChip("SRC $it", HifiBrass) }
+        p.resampling?.let { com.windstrom5.rebit.presentation.components.ChainChip("SRC $it", StatusWarn) }
         p.stages.filter { it != "Limiter" }.forEach {
-            com.windstrom5.rebit.presentation.components.ChainChip(it, SignalBlue)
+            com.windstrom5.rebit.presentation.components.ChainChip(it, TextSecondary)
         }
         if ("Limiter" in p.stages) {
             val db = pb.limiterReductionDb
@@ -831,9 +766,9 @@ private fun SignalChainChips(state: PlayerUiState) {
                 com.windstrom5.rebit.presentation.components.ChainChip("Limiter armed", TextSecondary)
             }
         }
-        p.dither?.let { com.windstrom5.rebit.presentation.components.ChainChip("Dither $it", HifiBrass) }
+        p.dither?.let { com.windstrom5.rebit.presentation.components.ChainChip("Dither $it", TextSecondary) }
         if (pb.gaplessNextReady) {
-            com.windstrom5.rebit.presentation.components.ChainChip("Gapless · next primed", SignalTeal, led = true)
+            com.windstrom5.rebit.presentation.components.ChainChip("Gapless · next primed", TextSecondary)
         }
     }
 }
@@ -951,8 +886,7 @@ private fun DacVolumeRow(accent: Color, stepIndex: Int, steps: Int, onSet: (Int,
         )
         Text(
             "DAC ${(local / max * 100).toInt()}%",
-            fontFamily = TelemetryFontFamily,
-            fontSize = 11.sp,
+            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
             color = accent,
             modifier = Modifier.width(64.dp)
         )

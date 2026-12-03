@@ -1,7 +1,5 @@
 package com.windstrom5.rebit.playback
 
-import android.content.Context
-import android.net.Uri
 import com.windstrom5.rebit.domain.model.PcmFormat
 import java.io.IOException
 import java.io.InputStream
@@ -135,17 +133,17 @@ data class AiffHeader(
  * little-endian samples the engines expect. Reads whole frames only, so a short read from the
  * underlying stream can never shift the byte/channel alignment.
  */
-class AiffDecoder(private val context: Context) : AudioDecoder {
+class AiffDecoder(private val opener: SourceOpener) : AudioDecoder {
 
     private var input: InputStream? = null
     private var header: AiffHeader? = null
-    private var uri: Uri? = null
+    private var uri: String? = null
     private var bytesLeft = 0L
 
     override fun open(uriString: String): PcmFormat {
         close()
-        val u = Uri.parse(uriString)
-        val stream = context.contentResolver.openInputStream(u)?.buffered(64 * 1024)
+        val u = uriString
+        val stream = opener.open(u)?.buffered(64 * 1024)
             ?: throw IllegalArgumentException("Cannot open AIFF: $uriString")
         val h = AiffHeader.parse(stream) ?: run {
             stream.close()
@@ -198,7 +196,7 @@ class AiffDecoder(private val context: Context) : AudioDecoder {
         val u = uri ?: return
         val frame = (positionMs * h.sampleRateHz / 1000L).coerceIn(0L, h.frames)
         try { input?.close() } catch (_: Exception) {}
-        val stream = context.contentResolver.openInputStream(u)?.buffered(64 * 1024) ?: return
+        val stream = opener.open(u)?.buffered(64 * 1024) ?: return
         AiffHeader.skipFully(stream, h.dataOffset + frame * h.frameBytes)
         input = stream
         bytesLeft = (h.frames - frame) * h.frameBytes

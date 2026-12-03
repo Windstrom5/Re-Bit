@@ -40,7 +40,7 @@ import com.windstrom5.rebit.presentation.components.StereoLevelMeter
 import com.windstrom5.rebit.presentation.theme.HifiBrass
 import com.windstrom5.rebit.presentation.theme.MeterAmber
 import com.windstrom5.rebit.presentation.theme.MeterRed
-import com.windstrom5.rebit.presentation.theme.SignalTeal
+import com.windstrom5.rebit.presentation.theme.MeterGreen
 import com.windstrom5.rebit.presentation.theme.TelemetryFontFamily
 import com.windstrom5.rebit.presentation.theme.TextPrimary
 import com.windstrom5.rebit.presentation.theme.TextSecondary
@@ -203,7 +203,7 @@ private fun CorrelationMeter(value: Float) {
     val color = when {
         value < 0f -> MeterRed
         value < 0.3f -> MeterAmber
-        else -> SignalTeal
+        else -> MeterGreen
     }
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {

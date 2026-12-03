@@ -33,8 +33,8 @@ import com.windstrom5.rebit.domain.audiophile.StageState
 import com.windstrom5.rebit.presentation.components.LedDot
 import com.windstrom5.rebit.presentation.components.PurityRing
 import com.windstrom5.rebit.presentation.theme.HifiBrass
-import com.windstrom5.rebit.presentation.theme.SignalBlue
-import com.windstrom5.rebit.presentation.theme.SignalTeal
+import com.windstrom5.rebit.presentation.theme.StatusGood
+import com.windstrom5.rebit.presentation.theme.StatusWarn
 import com.windstrom5.rebit.presentation.theme.SurfacePanel
 import com.windstrom5.rebit.presentation.theme.TextPrimary
 import com.windstrom5.rebit.presentation.theme.TextSecondary
@@ -68,7 +68,7 @@ internal fun SignalPathDialog(path: SignalPath, onDismiss: () -> Unit, onMoreDet
                 SignalPathTimeline(path)
                 Spacer(Modifier.height(8.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = onMoreDetails) { Text("Audio details", color = SignalBlue) }
+                    TextButton(onClick = onMoreDetails) { Text("Audio details", color = HifiBrass) }
                     TextButton(onClick = onDismiss) { Text("Close", color = TextSecondary) }
                 }
             }
@@ -85,8 +85,8 @@ internal fun SignalPathTimeline(path: SignalPath) {
 @Composable
 private fun StageRow(stage: PathStage, isLast: Boolean) {
     val color = when (stage.state) {
-        StageState.CLEAN -> SignalTeal
-        StageState.MODIFIED -> HifiBrass
+        StageState.CLEAN -> StatusGood
+        StageState.MODIFIED -> StatusWarn
         StageState.WARNING -> WarnRed
     }
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {

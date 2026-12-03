@@ -18,13 +18,18 @@ import kotlinx.coroutines.sync.withLock
  */
 class StreamingManager(context: Context) : StreamSourceResolver {
 
-    private val store = StreamingCredentialStore(context)
-    private val cache = StreamCache(context)
+    private val store: StreamingCredentialStore = KeystoreCredentialStore(context)
+    private val cache = StreamCache(context.cacheDir)
+
+    init {
+        StreamingHttp.userAgent = "BitPerfectUSB/1.0 (Android)"
+    }
     private val resolveMutex = Mutex()
 
     val qobuz = QobuzClient(store)
     val tidal = TidalClient(store)
     val spotify = SpotifyClient(store)
+    val appleMusic = AppleMusicClient(store)
 
     private val _signedIn = MutableStateFlow(currentSignedIn())
     /** Providers that currently hold a valid session. */
@@ -51,6 +56,7 @@ class StreamingManager(context: Context) : StreamSourceResolver {
             StreamingProvider.QOBUZ -> qobuz.logout()
             StreamingProvider.TIDAL -> tidal.logout()
             StreamingProvider.SPOTIFY -> spotify.logout()
+            StreamingProvider.APPLE_MUSIC -> appleMusic.logout()
         }
         refreshSessions()
     }
@@ -59,6 +65,7 @@ class StreamingManager(context: Context) : StreamSourceResolver {
         StreamingProvider.QOBUZ -> qobuz.search(query)
         StreamingProvider.TIDAL -> tidal.search(query)
         StreamingProvider.SPOTIFY -> spotify.search(query)
+        StreamingProvider.APPLE_MUSIC -> appleMusic.search(query)
     }
 
     /** Wraps a remote result so the existing queue/player can hold it like any other track. */
@@ -84,6 +91,9 @@ class StreamingManager(context: Context) : StreamSourceResolver {
             val (url, pcm) = when (provider) {
                 StreamingProvider.QOBUZ -> qobuz.fileUrl(remoteId, hiRes).let { it.url to PcmFormat(it.sampleRateHz, it.bitDepth, 2) }
                 StreamingProvider.TIDAL -> tidal.fileUrl(remoteId).let { it.url to PcmFormat(it.sampleRateHz, it.bitDepth, 2) }
+                StreamingProvider.APPLE_MUSIC -> throw StreamingException(
+                    "Apple Music is DRM-protected and plays only in the Apple Music app."
+                )
                 StreamingProvider.SPOTIFY -> throw StreamingException(
                     "Spotify audio can't be routed through the USB driver. Use “Play in Spotify” instead."
                 )
@@ -110,6 +120,7 @@ class StreamingManager(context: Context) : StreamSourceResolver {
         if (qobuz.isLoggedIn) add(StreamingProvider.QOBUZ)
         if (tidal.isLoggedIn) add(StreamingProvider.TIDAL)
         if (spotify.isLoggedIn) add(StreamingProvider.SPOTIFY)
+        if (appleMusic.isLoggedIn) add(StreamingProvider.APPLE_MUSIC)
     }
 
     private companion object {

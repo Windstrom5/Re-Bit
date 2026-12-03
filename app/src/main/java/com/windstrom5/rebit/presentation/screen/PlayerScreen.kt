@@ -172,11 +172,10 @@ import com.windstrom5.rebit.presentation.components.TrackArtwork
 import com.windstrom5.rebit.presentation.components.charts.LineChart
 import com.windstrom5.rebit.presentation.theme.BackgroundInk
 import com.windstrom5.rebit.presentation.theme.StatusError
-import com.windstrom5.rebit.presentation.theme.HifiBrass
 import com.windstrom5.rebit.presentation.theme.SignalBlue
 import com.windstrom5.rebit.presentation.theme.OutlineSubtle
-import com.windstrom5.rebit.presentation.theme.SignalTeal
-import com.windstrom5.rebit.presentation.theme.SignalTealDim
+import com.windstrom5.rebit.presentation.theme.HifiBrass
+import com.windstrom5.rebit.presentation.theme.HifiBrassDim
 import com.windstrom5.rebit.presentation.theme.StatusGood
 import com.windstrom5.rebit.presentation.theme.StatusWarn
 import com.windstrom5.rebit.presentation.theme.SurfaceInk
@@ -366,7 +365,7 @@ fun PlayerScreen(viewModel: PlayerViewModel = koinViewModel()) {
                             Icon(Icons.Filled.Tune, contentDescription = null, tint = HifiBrass, modifier = Modifier.size(22.dp))
                             Spacer(modifier = Modifier.width(8.dp))
                             Column {
-                                Text("AUDIOPHILE DSP SUITE", fontFamily = TelemetryFontFamily, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = HifiBrass)
+                                Text("DSP", fontFamily = TelemetryFontFamily, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = HifiBrass)
                                 Text("Poweramp & Foobar2000 Floating-Point Precision Engines", fontFamily = TelemetryFontFamily, fontSize = 11.sp, color = TextSecondary)
                             }
                         }
@@ -381,11 +380,11 @@ fun PlayerScreen(viewModel: PlayerViewModel = koinViewModel()) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Column {
-                                Text("STEREO SOUNDSTAGE EXPANDER", fontFamily = TelemetryFontFamily, fontWeight = FontWeight.Bold, fontSize = 11.sp, color = SignalTeal)
+                                Text("Stereo width", fontFamily = TelemetryFontFamily, fontWeight = FontWeight.Bold, fontSize = 11.sp, color = HifiBrass)
                                 Text("Mid/Side holographic acoustic width matrix", fontFamily = TelemetryFontFamily, fontSize = 11.sp, color = TextSecondary)
                             }
                             Text(
-                                if (state.spatialWidth == 0.0f) "MONO" else if (state.spatialWidth == 1.0f) "STANDARD 100%" else "${(state.spatialWidth * 100).toInt()}% WIDE",
+                                if (state.spatialWidth == 0.0f) "Mono" else if (state.spatialWidth == 1.0f) "Standard 100%" else "${(state.spatialWidth * 100).toInt()}% wide",
                                 fontFamily = TelemetryFontFamily,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
@@ -398,7 +397,7 @@ fun PlayerScreen(viewModel: PlayerViewModel = koinViewModel()) {
                             valueRange = 0.0f..2.0f,
                             steps = 19,
                             modifier = Modifier.fillMaxWidth(),
-                            colors = SliderDefaults.colors(thumbColor = SignalTeal, activeTrackColor = SignalTeal)
+                            colors = SliderDefaults.colors(thumbColor = HifiBrass, activeTrackColor = HifiBrass)
                         )
                     }
 
@@ -408,7 +407,7 @@ fun PlayerScreen(viewModel: PlayerViewModel = koinViewModel()) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Column {
-                                Text("STUDIO REVERB ENVIRONMENT", fontFamily = TelemetryFontFamily, fontWeight = FontWeight.Bold, fontSize = 11.sp, color = HifiBrass)
+                                Text("Reverb", fontFamily = TelemetryFontFamily, fontWeight = FontWeight.Bold, fontSize = 11.sp, color = HifiBrass)
                                 Text("Schroeder acoustic room response modeling", fontFamily = TelemetryFontFamily, fontSize = 11.sp, color = TextSecondary)
                             }
                             Switch(
@@ -448,7 +447,7 @@ fun PlayerScreen(viewModel: PlayerViewModel = koinViewModel()) {
                             }
 
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("WET / DRY", fontFamily = TelemetryFontFamily, fontSize = 11.sp, color = TextSecondary, modifier = Modifier.width(64.dp))
+                                Text("Wet / dry", fontFamily = TelemetryFontFamily, fontSize = 11.sp, color = TextSecondary, modifier = Modifier.width(64.dp))
                                 Slider(
                                     value = state.reverbWetDry,
                                     onValueChange = { viewModel.setReverbWetDry(it) },
@@ -467,13 +466,13 @@ fun PlayerScreen(viewModel: PlayerViewModel = koinViewModel()) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Column {
-                                Text("REPLAYGAIN (EBU R128)", fontFamily = TelemetryFontFamily, fontWeight = FontWeight.Bold, fontSize = 11.sp, color = SignalTeal)
+                                Text("ReplayGain (EBU R128)", fontFamily = TelemetryFontFamily, fontWeight = FontWeight.Bold, fontSize = 11.sp, color = HifiBrass)
                                 Text("Dynamic loudness normalization with anti-clipping", fontFamily = TelemetryFontFamily, fontSize = 11.sp, color = TextSecondary)
                             }
                             Switch(
                                 checked = state.replayGainEnabled,
                                 onCheckedChange = { viewModel.toggleReplayGain() },
-                                colors = SwitchDefaults.colors(checkedThumbColor = SignalTeal, checkedTrackColor = SignalTeal.copy(alpha = 0.25f))
+                                colors = SwitchDefaults.colors(checkedThumbColor = HifiBrass, checkedTrackColor = HifiBrass.copy(alpha = 0.25f))
                             )
                         }
 
@@ -489,8 +488,8 @@ fun PlayerScreen(viewModel: PlayerViewModel = koinViewModel()) {
                                         onClick = { viewModel.setReplayGainMode(mode) },
                                         label = { Text(mode.label, fontFamily = TelemetryFontFamily, fontSize = 11.sp) },
                                         colors = FilterChipDefaults.filterChipColors(
-                                            selectedContainerColor = SignalTeal.copy(alpha = 0.2f),
-                                            selectedLabelColor = SignalTeal
+                                            selectedContainerColor = HifiBrass.copy(alpha = 0.2f),
+                                            selectedLabelColor = HifiBrass
                                         ),
                                         modifier = Modifier.weight(1f)
                                     )
@@ -498,16 +497,16 @@ fun PlayerScreen(viewModel: PlayerViewModel = koinViewModel()) {
                             }
 
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("PREAMP", fontFamily = TelemetryFontFamily, fontSize = 11.sp, color = TextSecondary, modifier = Modifier.width(64.dp))
+                                Text("Preamp", fontFamily = TelemetryFontFamily, fontSize = 11.sp, color = TextSecondary, modifier = Modifier.width(64.dp))
                                 Slider(
                                     value = state.replayGainPreampDb,
                                     onValueChange = { viewModel.setReplayGainPreampDb(it) },
                                     valueRange = -12.0f..12.0f,
                                     steps = 23,
                                     modifier = Modifier.weight(1f),
-                                    colors = SliderDefaults.colors(thumbColor = SignalTeal, activeTrackColor = SignalTeal)
+                                    colors = SliderDefaults.colors(thumbColor = HifiBrass, activeTrackColor = HifiBrass)
                                 )
-                                Text("${if (state.replayGainPreampDb > 0) "+" else ""}${"%.1f".format(state.replayGainPreampDb)}dB", fontFamily = TelemetryFontFamily, fontSize = 11.sp, color = SignalTeal)
+                                Text("${if (state.replayGainPreampDb > 0) "+" else ""}${"%.1f".format(state.replayGainPreampDb)}dB", fontFamily = TelemetryFontFamily, fontSize = 11.sp, color = HifiBrass)
                             }
                         }
                     }
@@ -515,10 +514,10 @@ fun PlayerScreen(viewModel: PlayerViewModel = koinViewModel()) {
                     HorizontalDivider(color = OutlineSubtle)
 
                     // ── 4. Crossfeed ──
-                    DspToggleRow("HEADPHONE CROSSFEED", "Meier natural acoustic room bleed", state.crossfeedEnabled) { viewModel.toggleCrossfeed() }
+                    DspToggleRow("Headphone crossfeed", "Meier natural acoustic room bleed", state.crossfeedEnabled) { viewModel.toggleCrossfeed() }
                     if (state.crossfeedEnabled) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("STRENGTH", fontFamily = TelemetryFontFamily, fontSize = 11.sp, color = TextSecondary, modifier = Modifier.width(64.dp))
+                            Text("Strength", fontFamily = TelemetryFontFamily, fontSize = 11.sp, color = TextSecondary, modifier = Modifier.width(64.dp))
                             Slider(
                                 value = state.crossfeedStrength,
                                 onValueChange = { viewModel.setCrossfeedStrength(it) },
@@ -543,7 +542,7 @@ fun PlayerScreen(viewModel: PlayerViewModel = koinViewModel()) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Filled.Headphones, contentDescription = null, tint = HifiBrass, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("LAUNCH FOOBAR2000 ABX BLIND LISTENING TEST", fontFamily = TelemetryFontFamily, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = HifiBrass)
+                            Text("Start an ABX blind listening test", fontFamily = TelemetryFontFamily, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = HifiBrass)
                         }
                     }
                 }
@@ -558,11 +557,11 @@ fun PlayerScreen(viewModel: PlayerViewModel = koinViewModel()) {
                 modifier = Modifier.fillMaxWidth().fillMaxHeight(0.85f).padding(12.dp),
                 shape = RoundedCornerShape(18.dp),
                 color = SurfaceInk,
-                border = BorderStroke(1.dp, SignalTeal.copy(alpha = 0.5f))
+                border = BorderStroke(1.dp, HifiBrass.copy(alpha = 0.5f))
             ) {
                 Column(modifier = Modifier.padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("ANALOG POWER & TELEMETRY", fontFamily = TelemetryFontFamily, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = SignalTeal)
+                        Text("Output power and telemetry", fontFamily = TelemetryFontFamily, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = HifiBrass)
                         IconButton(onClick = { showVuModal = false }) {
                             Icon(Icons.Filled.Close, contentDescription = "Close", tint = TextSecondary)
                         }
@@ -576,7 +575,7 @@ fun PlayerScreen(viewModel: PlayerViewModel = koinViewModel()) {
                     )
 
                     // 24-Bit Bit Activity Matrix
-                    Text("24-BIT BIT-ACTIVITY LED MATRIX", fontFamily = TelemetryFontFamily, fontSize = 11.sp, color = SignalTeal)
+                    Text("24-bit activity", fontFamily = TelemetryFontFamily, fontSize = 11.sp, color = HifiBrass)
                     BitActivityLedGrid(activeBitMask = state.playback.verification?.activeBitMask ?: 0)
 
                     // Line Charts
@@ -618,7 +617,7 @@ fun PlayerScreen(viewModel: PlayerViewModel = koinViewModel()) {
                     .padding(vertical = 12.dp),
                 shape = RoundedCornerShape(22.dp),
                 color = SurfaceInk,
-                border = BorderStroke(1.dp, SignalTeal.copy(alpha = 0.5f))
+                border = BorderStroke(1.dp, HifiBrass.copy(alpha = 0.5f))
             ) {
                 Column(
                     modifier = Modifier
@@ -632,15 +631,14 @@ fun PlayerScreen(viewModel: PlayerViewModel = koinViewModel()) {
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Filled.Tune, contentDescription = null, tint = SignalTeal, modifier = Modifier.size(22.dp))
+                            Icon(Icons.Filled.Tune, contentDescription = null, tint = HifiBrass, modifier = Modifier.size(22.dp))
                             Spacer(modifier = Modifier.width(10.dp))
                             Text(
-                                "AUDIOPHILE TOOLS",
+                                "Tools",
                                 fontFamily = TelemetryFontFamily,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 15.sp,
-                                color = SignalTeal,
-                                letterSpacing = 0.4.sp
+                                color = HifiBrass
                             )
                         }
                         IconButton(onClick = { showToolsModal = false }, modifier = Modifier.size(28.dp)) {
@@ -680,11 +678,11 @@ fun PlayerScreen(viewModel: PlayerViewModel = koinViewModel()) {
                                 Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = null, tint = HifiBrass, modifier = Modifier.size(24.dp))
                                 Spacer(modifier = Modifier.width(12.dp))
                                 Column {
-                                    Text("UP NEXT QUEUE", fontFamily = TelemetryFontFamily, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
+                                    Text("Up next", fontFamily = TelemetryFontFamily, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
                                     Text("${state.playbackQueue.tracks.size} tracks in playlist sequence", fontFamily = TelemetryFontFamily, fontSize = 11.sp, color = TextSecondary)
                                 }
                             }
-                            Text("VIEW ❯", fontFamily = TelemetryFontFamily, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = HifiBrass)
+                            Text("View", fontFamily = TelemetryFontFamily, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = HifiBrass)
                         }
                     }
 
@@ -697,7 +695,7 @@ fun PlayerScreen(viewModel: PlayerViewModel = koinViewModel()) {
                                 showSleepTimerModal = true
                             },
                         colors = CardDefaults.cardColors(containerColor = BackgroundInk),
-                        border = BorderStroke(1.dp, if (state.sleepTimer.isEnabled) SignalTeal.copy(alpha = 0.6f) else OutlineSubtle),
+                        border = BorderStroke(1.dp, if (state.sleepTimer.isEnabled) HifiBrass.copy(alpha = 0.6f) else OutlineSubtle),
                         shape = RoundedCornerShape(18.dp)
                     ) {
                         Row(
@@ -708,20 +706,20 @@ fun PlayerScreen(viewModel: PlayerViewModel = koinViewModel()) {
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Filled.Bedtime, contentDescription = null, tint = SignalTeal, modifier = Modifier.size(24.dp))
+                                Icon(Icons.Filled.Bedtime, contentDescription = null, tint = HifiBrass, modifier = Modifier.size(24.dp))
                                 Spacer(modifier = Modifier.width(12.dp))
                                 Column {
-                                    Text("SLEEP TIMER", fontFamily = TelemetryFontFamily, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
+                                    Text("Sleep timer", fontFamily = TelemetryFontFamily, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
                                     Text(
                                         if (state.sleepTimer.isEnabled) "Active: ${state.sleepTimer.remainingSeconds / 60}m ${state.sleepTimer.remainingSeconds % 60}s remaining"
                                         else "Soft fade-out auto-pause",
                                         fontFamily = TelemetryFontFamily,
                                         fontSize = 11.sp,
-                                        color = if (state.sleepTimer.isEnabled) SignalTeal else TextSecondary
+                                        color = if (state.sleepTimer.isEnabled) HifiBrass else TextSecondary
                                     )
                                 }
                             }
-                            Text("SET ❯", fontFamily = TelemetryFontFamily, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = SignalTeal)
+                            Text("Set", fontFamily = TelemetryFontFamily, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = HifiBrass)
                         }
                     }
 
@@ -734,7 +732,7 @@ fun PlayerScreen(viewModel: PlayerViewModel = koinViewModel()) {
                                 showAbLoopModal = true
                             },
                         colors = CardDefaults.cardColors(containerColor = BackgroundInk),
-                        border = BorderStroke(1.dp, if (state.abLoop.isEnabled) SignalTeal.copy(alpha = 0.6f) else OutlineSubtle),
+                        border = BorderStroke(1.dp, if (state.abLoop.isEnabled) HifiBrass.copy(alpha = 0.6f) else OutlineSubtle),
                         shape = RoundedCornerShape(18.dp)
                     ) {
                         Row(
@@ -745,20 +743,20 @@ fun PlayerScreen(viewModel: PlayerViewModel = koinViewModel()) {
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Filled.Loop, contentDescription = null, tint = SignalTeal, modifier = Modifier.size(24.dp))
+                                Icon(Icons.Filled.Loop, contentDescription = null, tint = HifiBrass, modifier = Modifier.size(24.dp))
                                 Spacer(modifier = Modifier.width(12.dp))
                                 Column {
-                                    Text("A-B REPEAT LOOPER", fontFamily = TelemetryFontFamily, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
+                                    Text("A-B repeat", fontFamily = TelemetryFontFamily, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
                                     Text(
                                         if (state.abLoop.isEnabled) "Loop active between point A & B"
                                         else "Loop audio passages for critical analysis",
                                         fontFamily = TelemetryFontFamily,
                                         fontSize = 11.sp,
-                                        color = if (state.abLoop.isEnabled) SignalTeal else TextSecondary
+                                        color = if (state.abLoop.isEnabled) HifiBrass else TextSecondary
                                     )
                                 }
                             }
-                            Text("OPEN ❯", fontFamily = TelemetryFontFamily, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = SignalTeal)
+                            Text("Open", fontFamily = TelemetryFontFamily, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = HifiBrass)
                         }
                     }
 
@@ -785,11 +783,11 @@ fun PlayerScreen(viewModel: PlayerViewModel = koinViewModel()) {
                                 Icon(Icons.Filled.Speed, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(24.dp))
                                 Spacer(modifier = Modifier.width(12.dp))
                                 Column {
-                                    Text("ANALOG VU METERS", fontFamily = TelemetryFontFamily, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
+                                    Text("VU meters", fontFamily = TelemetryFontFamily, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
                                     Text("Dual analog needle & peak telemetry", fontFamily = TelemetryFontFamily, fontSize = 11.sp, color = TextSecondary)
                                 }
                             }
-                            Text("VIEW ❯", fontFamily = TelemetryFontFamily, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = TextSecondary)
+                            Text("View", fontFamily = TelemetryFontFamily, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = TextSecondary)
                         }
                     }
 
@@ -803,7 +801,7 @@ fun PlayerScreen(viewModel: PlayerViewModel = koinViewModel()) {
                                 showKaraokeStudioModal = true
                             },
                         colors = CardDefaults.cardColors(containerColor = BackgroundInk),
-                        border = BorderStroke(1.dp, if (state.aiState.karaokeModeEnabled) SignalTeal.copy(alpha = 0.6f) else OutlineSubtle),
+                        border = BorderStroke(1.dp, if (state.aiState.karaokeModeEnabled) HifiBrass.copy(alpha = 0.6f) else OutlineSubtle),
                         shape = RoundedCornerShape(18.dp)
                     ) {
                         Row(
@@ -814,11 +812,11 @@ fun PlayerScreen(viewModel: PlayerViewModel = koinViewModel()) {
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Filled.Mic, contentDescription = null, tint = SignalTeal, modifier = Modifier.size(24.dp))
+                                Icon(Icons.Filled.Mic, contentDescription = null, tint = HifiBrass, modifier = Modifier.size(24.dp))
                                 Spacer(modifier = Modifier.width(12.dp))
                                 Column {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text("AI KARAOKE STUDIO", fontFamily = TelemetryFontFamily, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
+                                        Text("AI karaoke", fontFamily = TelemetryFontFamily, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
                                         Spacer(modifier = Modifier.width(6.dp))
                                         Box(
                                             modifier = Modifier
@@ -826,7 +824,7 @@ fun PlayerScreen(viewModel: PlayerViewModel = koinViewModel()) {
                                                 .border(BorderStroke(0.5.dp, StatusWarn), RoundedCornerShape(4.dp))
                                                 .padding(horizontal = 4.dp, vertical = 1.dp)
                                         ) {
-                                            Text("WIP", fontFamily = TelemetryFontFamily, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = StatusWarn)
+                                            Text("In progress", fontFamily = TelemetryFontFamily, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = StatusWarn)
                                         }
                                     }
                                     Text(
@@ -834,11 +832,11 @@ fun PlayerScreen(viewModel: PlayerViewModel = koinViewModel()) {
                                         else "Instrumental removal, acapella & key transposer",
                                         fontFamily = TelemetryFontFamily,
                                         fontSize = 11.sp,
-                                        color = if (state.aiState.karaokeModeEnabled) SignalTeal else TextSecondary
+                                        color = if (state.aiState.karaokeModeEnabled) HifiBrass else TextSecondary
                                     )
                                 }
                             }
-                            Text("OPEN ❯", fontFamily = TelemetryFontFamily, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = SignalTeal)
+                            Text("Open", fontFamily = TelemetryFontFamily, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = HifiBrass)
                         }
                     }
                 }
@@ -859,7 +857,7 @@ fun PlayerScreen(viewModel: PlayerViewModel = koinViewModel()) {
                     .padding(vertical = 12.dp),
                 shape = RoundedCornerShape(20.dp),
                 color = SurfaceInk,
-                border = BorderStroke(1.dp, SignalTeal.copy(alpha = 0.5f))
+                border = BorderStroke(1.dp, HifiBrass.copy(alpha = 0.5f))
             ) {
                 Column(
                     modifier = Modifier
@@ -873,15 +871,14 @@ fun PlayerScreen(viewModel: PlayerViewModel = koinViewModel()) {
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Filled.Bedtime, contentDescription = null, tint = SignalTeal, modifier = Modifier.size(20.dp))
+                            Icon(Icons.Filled.Bedtime, contentDescription = null, tint = HifiBrass, modifier = Modifier.size(20.dp))
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                "SLEEP TIMER",
+                                "Sleep timer",
                                 fontFamily = TelemetryFontFamily,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 14.sp,
-                                color = SignalTeal,
-                                letterSpacing = 0.4.sp
+                                color = HifiBrass
                             )
                         }
                         IconButton(onClick = { showSleepTimerModal = false }, modifier = Modifier.size(28.dp)) {
@@ -900,8 +897,8 @@ fun PlayerScreen(viewModel: PlayerViewModel = koinViewModel()) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(SignalTeal.copy(alpha = 0.12f), RoundedCornerShape(8.dp))
-                                .border(BorderStroke(1.dp, SignalTeal.copy(alpha = 0.4f)), RoundedCornerShape(8.dp))
+                                .background(HifiBrass.copy(alpha = 0.12f), RoundedCornerShape(8.dp))
+                                .border(BorderStroke(1.dp, HifiBrass.copy(alpha = 0.4f)), RoundedCornerShape(8.dp))
                                 .padding(12.dp)
                         ) {
                             Row(
@@ -910,7 +907,7 @@ fun PlayerScreen(viewModel: PlayerViewModel = koinViewModel()) {
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column {
-                                    Text("ACTIVE COUNTDOWN", fontFamily = TelemetryFontFamily, fontSize = 11.sp, color = SignalTeal)
+                                    Text("Active countdown", fontFamily = TelemetryFontFamily, fontSize = 11.sp, color = HifiBrass)
                                     Text(
                                         "${state.sleepTimer.remainingSeconds / 60}m ${"%02d".format(state.sleepTimer.remainingSeconds % 60)}s remaining",
                                         fontFamily = TelemetryFontFamily,
@@ -924,13 +921,13 @@ fun PlayerScreen(viewModel: PlayerViewModel = koinViewModel()) {
                                     border = BorderStroke(1.dp, StatusError.copy(alpha = 0.6f)),
                                     shape = RoundedCornerShape(18.dp)
                                 ) {
-                                    Text("CANCEL", fontFamily = TelemetryFontFamily, fontSize = 11.sp, color = StatusError)
+                                    Text("Cancel", fontFamily = TelemetryFontFamily, fontSize = 11.sp, color = StatusError)
                                 }
                             }
                         }
                     }
 
-                    Text("SELECT DURATION", fontFamily = TelemetryFontFamily, fontSize = 11.sp, color = TextSecondary, letterSpacing = 0.4.sp)
+                    Text("Duration", fontFamily = TelemetryFontFamily, fontSize = 11.sp, color = TextSecondary)
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(15, 30, 45, 60).forEach { mins ->
                             FilterChip(
@@ -940,7 +937,7 @@ fun PlayerScreen(viewModel: PlayerViewModel = koinViewModel()) {
                                     showSleepTimerModal = false
                                 },
                                 label = { Text("${mins}m", fontFamily = TelemetryFontFamily, fontSize = 11.sp) },
-                                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = SignalTeal.copy(alpha = 0.2f), selectedLabelColor = SignalTeal),
+                                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = HifiBrass.copy(alpha = 0.2f), selectedLabelColor = HifiBrass),
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -955,7 +952,7 @@ fun PlayerScreen(viewModel: PlayerViewModel = koinViewModel()) {
                                     showSleepTimerModal = false
                                 },
                                 label = { Text("${mins}m", fontFamily = TelemetryFontFamily, fontSize = 11.sp) },
-                                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = SignalTeal.copy(alpha = 0.2f), selectedLabelColor = SignalTeal),
+                                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = HifiBrass.copy(alpha = 0.2f), selectedLabelColor = HifiBrass),
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -965,8 +962,8 @@ fun PlayerScreen(viewModel: PlayerViewModel = koinViewModel()) {
                                 viewModel.setSleepTimer(0, isEndOfTrack = true)
                                 showSleepTimerModal = false
                             },
-                            label = { Text("END OF TRACK", fontFamily = TelemetryFontFamily, fontSize = 11.sp) },
-                            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = SignalTeal.copy(alpha = 0.2f), selectedLabelColor = SignalTeal),
+                            label = { Text("End of track", fontFamily = TelemetryFontFamily, fontSize = 11.sp) },
+                            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = HifiBrass.copy(alpha = 0.2f), selectedLabelColor = HifiBrass),
                             modifier = Modifier.weight(2f)
                         )
                     }
@@ -1005,8 +1002,8 @@ fun PlayerScreen(viewModel: PlayerViewModel = koinViewModel()) {
                             Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = null, tint = HifiBrass, modifier = Modifier.size(22.dp))
                             Spacer(modifier = Modifier.width(10.dp))
                             Column {
-                                Text("UP NEXT QUEUE", fontFamily = TelemetryFontFamily, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = HifiBrass)
-                                Text("${queue.tracks.size} tracks loaded • ${if (queue.shuffleEnabled) "Shuffle On" else "Sequential"}", fontFamily = TelemetryFontFamily, fontSize = 11.sp, color = TextSecondary)
+                                Text("Up next", fontFamily = TelemetryFontFamily, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = HifiBrass)
+                                Text("${queue.tracks.size} tracks loaded · ${if (queue.shuffleEnabled) "Shuffle on" else "Sequential"}", fontFamily = TelemetryFontFamily, fontSize = 11.sp, color = TextSecondary)
                             }
                         }
                         IconButton(onClick = { showQueueModal = false }, modifier = Modifier.size(28.dp)) {
@@ -1037,9 +1034,9 @@ fun PlayerScreen(viewModel: PlayerViewModel = koinViewModel()) {
                                             showQueueModal = false
                                         },
                                     colors = CardDefaults.cardColors(
-                                        containerColor = if (isCurrent) SignalTeal.copy(alpha = 0.15f) else BackgroundInk
+                                        containerColor = if (isCurrent) HifiBrass.copy(alpha = 0.15f) else BackgroundInk
                                     ),
-                                    border = BorderStroke(1.dp, if (isCurrent) SignalTeal.copy(alpha = 0.5f) else OutlineSubtle),
+                                    border = BorderStroke(1.dp, if (isCurrent) HifiBrass.copy(alpha = 0.5f) else OutlineSubtle),
                                     shape = RoundedCornerShape(18.dp)
                                 ) {
                                     Row(
@@ -1053,7 +1050,7 @@ fun PlayerScreen(viewModel: PlayerViewModel = koinViewModel()) {
                                             fontFamily = TelemetryFontFamily,
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = if (isCurrent) SignalTeal else TextSecondary,
+                                            color = if (isCurrent) HifiBrass else TextSecondary,
                                             modifier = Modifier.width(24.dp)
                                         )
                                         Column(modifier = Modifier.weight(1f)) {
@@ -1062,12 +1059,12 @@ fun PlayerScreen(viewModel: PlayerViewModel = koinViewModel()) {
                                                 fontFamily = TelemetryFontFamily,
                                                 fontSize = 12.sp,
                                                 fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal,
-                                                color = if (isCurrent) SignalTeal else TextPrimary,
+                                                color = if (isCurrent) HifiBrass else TextPrimary,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
                                             Text(
-                                                "${track.artist ?: "Unknown"} • ${track.format.name} ${track.pcm.bitDepth}b/${track.pcm.sampleRateHz / 1000}k",
+                                                "${track.artist ?: "Unknown"} · ${track.format.name} ${track.pcm.bitDepth}b/${track.pcm.sampleRateHz / 1000}k",
                                                 fontFamily = TelemetryFontFamily,
                                                 fontSize = 11.sp,
                                                 color = TextSecondary,
@@ -1106,7 +1103,7 @@ fun PlayerScreen(viewModel: PlayerViewModel = koinViewModel()) {
                     .padding(vertical = 12.dp),
                 shape = RoundedCornerShape(20.dp),
                 color = SurfaceInk,
-                border = BorderStroke(1.dp, SignalTeal.copy(alpha = 0.5f))
+                border = BorderStroke(1.dp, HifiBrass.copy(alpha = 0.5f))
             ) {
                 Column(
                     modifier = Modifier
@@ -1120,9 +1117,9 @@ fun PlayerScreen(viewModel: PlayerViewModel = koinViewModel()) {
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Filled.Loop, contentDescription = null, tint = SignalTeal, modifier = Modifier.size(20.dp))
+                            Icon(Icons.Filled.Loop, contentDescription = null, tint = HifiBrass, modifier = Modifier.size(20.dp))
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("A-B REPEAT LOOPER", fontFamily = TelemetryFontFamily, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = SignalTeal, letterSpacing = 0.4.sp)
+                            Text("A-B repeat", fontFamily = TelemetryFontFamily, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = HifiBrass)
                         }
                         IconButton(onClick = { showAbLoopModal = false }, modifier = Modifier.size(28.dp)) {
                             Icon(Icons.Filled.Close, contentDescription = "Close", tint = TextSecondary)
@@ -1135,12 +1132,12 @@ fun PlayerScreen(viewModel: PlayerViewModel = koinViewModel()) {
                         Card(
                             modifier = Modifier.weight(1f),
                             colors = CardDefaults.cardColors(containerColor = BackgroundInk),
-                            border = BorderStroke(1.dp, if (loop.pointAMs != null) SignalTeal else OutlineSubtle),
+                            border = BorderStroke(1.dp, if (loop.pointAMs != null) HifiBrass else OutlineSubtle),
                             shape = RoundedCornerShape(18.dp)
                         ) {
                             Column(modifier = Modifier.padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("POINT A", fontFamily = TelemetryFontFamily, fontSize = 11.sp, color = TextSecondary)
-                                Text(loop.pointAMs?.let { formatPlaybackTime(it) } ?: "--:--", fontFamily = TelemetryFontFamily, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = SignalTeal)
+                                Text("Point A", fontFamily = TelemetryFontFamily, fontSize = 11.sp, color = TextSecondary)
+                                Text(loop.pointAMs?.let { formatPlaybackTime(it) } ?: "--:--", fontFamily = TelemetryFontFamily, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = HifiBrass)
                             }
                         }
                         Card(
@@ -1150,7 +1147,7 @@ fun PlayerScreen(viewModel: PlayerViewModel = koinViewModel()) {
                             shape = RoundedCornerShape(18.dp)
                         ) {
                             Column(modifier = Modifier.padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("POINT B", fontFamily = TelemetryFontFamily, fontSize = 11.sp, color = TextSecondary)
+                                Text("Point B", fontFamily = TelemetryFontFamily, fontSize = 11.sp, color = TextSecondary)
                                 Text(loop.pointBMs?.let { formatPlaybackTime(it) } ?: "--:--", fontFamily = TelemetryFontFamily, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = HifiBrass)
                             }
                         }
@@ -1160,10 +1157,10 @@ fun PlayerScreen(viewModel: PlayerViewModel = koinViewModel()) {
                         OutlinedButton(
                             onClick = { viewModel.setLoopPointA() },
                             modifier = Modifier.weight(1f),
-                            border = BorderStroke(1.dp, SignalTeal),
+                            border = BorderStroke(1.dp, HifiBrass),
                             shape = RoundedCornerShape(18.dp)
                         ) {
-                            Text("SET A (${formatPlaybackTime(state.playback.positionMs)})", fontFamily = TelemetryFontFamily, fontSize = 11.sp, color = SignalTeal)
+                            Text("Set A (${formatPlaybackTime(state.playback.positionMs)})", fontFamily = TelemetryFontFamily, fontSize = 11.sp, color = HifiBrass)
                         }
                         OutlinedButton(
                             onClick = { viewModel.setLoopPointB() },
@@ -1171,7 +1168,7 @@ fun PlayerScreen(viewModel: PlayerViewModel = koinViewModel()) {
                             border = BorderStroke(1.dp, HifiBrass),
                             shape = RoundedCornerShape(18.dp)
                         ) {
-                            Text("SET B (${formatPlaybackTime(state.playback.positionMs)})", fontFamily = TelemetryFontFamily, fontSize = 11.sp, color = HifiBrass)
+                            Text("Set B (${formatPlaybackTime(state.playback.positionMs)})", fontFamily = TelemetryFontFamily, fontSize = 11.sp, color = HifiBrass)
                         }
                     }
 
@@ -1182,7 +1179,7 @@ fun PlayerScreen(viewModel: PlayerViewModel = koinViewModel()) {
                             border = BorderStroke(1.dp, StatusError.copy(alpha = 0.6f)),
                             shape = RoundedCornerShape(18.dp)
                         ) {
-                            Text("CLEAR A-B LOOP", fontFamily = TelemetryFontFamily, fontSize = 11.sp, color = StatusError)
+                            Text("Clear A-B loop", fontFamily = TelemetryFontFamily, fontSize = 11.sp, color = StatusError)
                         }
                     }
                 }
@@ -1208,7 +1205,7 @@ fun PlayerScreen(viewModel: PlayerViewModel = koinViewModel()) {
                     .padding(vertical = 12.dp),
                 shape = RoundedCornerShape(22.dp),
                 color = SurfaceInk,
-                border = BorderStroke(1.dp, SignalTeal.copy(alpha = 0.5f))
+                border = BorderStroke(1.dp, HifiBrass.copy(alpha = 0.5f))
             ) {
                 Column(
                     modifier = Modifier
@@ -1223,15 +1220,14 @@ fun PlayerScreen(viewModel: PlayerViewModel = koinViewModel()) {
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Filled.Public, contentDescription = null, tint = SignalTeal, modifier = Modifier.size(22.dp))
+                            Icon(Icons.Filled.Public, contentDescription = null, tint = HifiBrass, modifier = Modifier.size(22.dp))
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                "LYRICS SOURCES & SCRAPER",
+                                "Lyrics sources",
                                 fontFamily = TelemetryFontFamily,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 14.sp,
-                                color = SignalTeal,
-                                letterSpacing = 0.4.sp
+                                color = HifiBrass
                             )
                         }
                         IconButton(onClick = { showLyricsSourceModal = false }, modifier = Modifier.size(28.dp)) {
@@ -1247,7 +1243,7 @@ fun PlayerScreen(viewModel: PlayerViewModel = koinViewModel()) {
                     )
 
                     // ── Provider Selector Chips ──
-                    Text("DEFAULT PROVIDER", fontFamily = TelemetryFontFamily, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = HifiBrass)
+                    Text("Default provider", fontFamily = TelemetryFontFamily, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = HifiBrass)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -1264,8 +1260,8 @@ fun PlayerScreen(viewModel: PlayerViewModel = koinViewModel()) {
                                 onClick = { viewModel.setLyricsProvider(prov) },
                                 label = { Text(label, fontFamily = TelemetryFontFamily, fontSize = 11.sp) },
                                 colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = SignalTeal.copy(alpha = 0.2f),
-                                    selectedLabelColor = SignalTeal
+                                    selectedContainerColor = HifiBrass.copy(alpha = 0.2f),
+                                    selectedLabelColor = HifiBrass
                                 ),
                                 modifier = Modifier.weight(1f)
                             )
@@ -1275,7 +1271,7 @@ fun PlayerScreen(viewModel: PlayerViewModel = koinViewModel()) {
                     HorizontalDivider(color = OutlineSubtle)
 
                     // ── Search Online Bar ──
-                    Text("SEARCH ONLINE MATCHES", fontFamily = TelemetryFontFamily, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = SignalTeal)
+                    Text("Search online", fontFamily = TelemetryFontFamily, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = HifiBrass)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -1289,14 +1285,14 @@ fun PlayerScreen(viewModel: PlayerViewModel = koinViewModel()) {
                             textStyle = androidx.compose.ui.text.TextStyle(fontFamily = TelemetryFontFamily, fontSize = 11.sp, color = TextPrimary),
                             modifier = Modifier.weight(1f),
                             colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = SignalTeal,
+                                focusedBorderColor = HifiBrass,
                                 unfocusedBorderColor = OutlineSubtle
                             )
                         )
                         Button(
                             onClick = { viewModel.searchOnlineLyrics(searchQuery) },
                             enabled = !state.isSearchingLyrics && searchQuery.isNotBlank(),
-                            colors = ButtonDefaults.buttonColors(containerColor = SignalTeal),
+                            colors = ButtonDefaults.buttonColors(containerColor = HifiBrass),
                             shape = RoundedCornerShape(8.dp),
                             modifier = Modifier.height(52.dp)
                         ) {
@@ -1311,7 +1307,7 @@ fun PlayerScreen(viewModel: PlayerViewModel = koinViewModel()) {
                     // ── Search Results List ──
                     if (state.onlineSearchResults.isNotEmpty()) {
                         Text(
-                            "FOUND ${state.onlineSearchResults.size} RELEASES (TAP TO APPLY):",
+                            "Found ${state.onlineSearchResults.size} releases (tap to apply):",
                             fontFamily = TelemetryFontFamily,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
@@ -1344,16 +1340,16 @@ fun PlayerScreen(viewModel: PlayerViewModel = koinViewModel()) {
                                     ) {
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(item.title, fontFamily = TelemetryFontFamily, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                            Text("${item.artist} ${item.album?.let { "• $it" } ?: ""}", fontFamily = TelemetryFontFamily, fontSize = 11.sp, color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            Text("${item.artist} ${item.album?.let { "· $it" } ?: ""}", fontFamily = TelemetryFontFamily, fontSize = 11.sp, color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         }
                                         Spacer(modifier = Modifier.width(8.dp))
                                         Column(horizontalAlignment = Alignment.End) {
                                             Text(
-                                                if (item.isSynced) "SYNCED" else "PLAIN",
+                                                if (item.isSynced) "Synced" else "Plain",
                                                 fontFamily = TelemetryFontFamily,
                                                 fontSize = 11.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                color = if (item.isSynced) SignalTeal else StatusWarn
+                                                color = if (item.isSynced) HifiBrass else StatusWarn
                                             )
                                             Text(
                                                 item.provider.displayName,
@@ -1380,10 +1376,10 @@ fun PlayerScreen(viewModel: PlayerViewModel = koinViewModel()) {
                                 showLyricsSourceModal = false
                             },
                             modifier = Modifier.weight(1f),
-                            border = BorderStroke(1.dp, SignalTeal),
+                            border = BorderStroke(1.dp, HifiBrass),
                             shape = RoundedCornerShape(18.dp)
                         ) {
-                            Text("RELOAD AUTO", fontFamily = TelemetryFontFamily, fontSize = 11.sp, color = SignalTeal)
+                            Text("Reload automatic", fontFamily = TelemetryFontFamily, fontSize = 11.sp, color = HifiBrass)
                         }
                         OutlinedButton(
                             onClick = {
@@ -1394,7 +1390,7 @@ fun PlayerScreen(viewModel: PlayerViewModel = koinViewModel()) {
                             border = BorderStroke(1.dp, HifiBrass),
                             shape = RoundedCornerShape(18.dp)
                         ) {
-                            Text("IMPORT .LRC", fontFamily = TelemetryFontFamily, fontSize = 11.sp, color = HifiBrass)
+                            Text("Import .lrc", fontFamily = TelemetryFontFamily, fontSize = 11.sp, color = HifiBrass)
                         }
                         OutlinedButton(
                             onClick = {
@@ -1405,7 +1401,7 @@ fun PlayerScreen(viewModel: PlayerViewModel = koinViewModel()) {
                             border = BorderStroke(1.dp, StatusError),
                             shape = RoundedCornerShape(18.dp)
                         ) {
-                            Text("CLEAR", fontFamily = TelemetryFontFamily, fontSize = 11.sp, color = StatusError)
+                            Text("Clear", fontFamily = TelemetryFontFamily, fontSize = 11.sp, color = StatusError)
                         }
                     }
                 }
@@ -1541,7 +1537,6 @@ private fun AudiophileToolButton(
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 color = if (active) activeColor else TextSecondary,
-                letterSpacing = 0.5.sp,
                 maxLines = 1,
                 softWrap = false
             )
@@ -1653,7 +1648,6 @@ private fun DspToggleRow(title: String, subtitle: String, checked: Boolean, onTo
                 fontFamily = TelemetryFontFamily,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
-                letterSpacing = 0.4.sp,
                 color = TextPrimary
             )
             Text(subtitle, style = MaterialTheme.typography.labelSmall, color = TextSecondary)
@@ -1677,12 +1671,11 @@ private fun SpecBadge(text: String) {
         text = text,
         fontFamily = TelemetryFontFamily,
         fontSize = 11.sp,
-        color = SignalTeal,
-        letterSpacing = 0.5.sp,
+        color = HifiBrass,
         maxLines = 1,
         softWrap = false,
         modifier = Modifier
-            .background(SignalTeal.copy(alpha = 0.08f), RoundedCornerShape(4.dp))
+            .background(HifiBrass.copy(alpha = 0.08f), RoundedCornerShape(4.dp))
             .padding(horizontal = 6.dp, vertical = 2.dp)
     )
 }
@@ -1739,14 +1732,14 @@ private fun LiveFrequencyVisualizer(
             val y = size.height - barHeight
 
             drawRoundRect(
-                color = SignalTeal.copy(alpha = normalizedHeight * 0.15f),
+                color = HifiBrass.copy(alpha = normalizedHeight * 0.15f),
                 topLeft = Offset(x - 1f, y - 1f),
                 size = Size(barWidth + 2f, barHeight + 2f),
                 cornerRadius = CornerRadius(2f)
             )
             drawRoundRect(
                 brush = Brush.verticalGradient(
-                    colors = listOf(SignalTeal, SignalTealDim),
+                    colors = listOf(HifiBrass, HifiBrassDim),
                     startY = y,
                     endY = y + barHeight
                 ),
@@ -1847,8 +1840,7 @@ private fun AnalogVuMeter(
                 fontFamily = TelemetryFontFamily,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
-                color = TextSecondary.copy(alpha = 0.7f),
-                letterSpacing = 0.4.sp
+                color = TextSecondary.copy(alpha = 0.7f)
             )
         }
     }
@@ -1882,8 +1874,7 @@ private fun EngineSwitchButton(
             fontFamily = TelemetryFontFamily,
             fontWeight = FontWeight.Bold,
             fontSize = 11.sp,
-            color = if (selected) selectedColor else TextSecondary,
-            letterSpacing = 0.5.sp
+            color = if (selected) selectedColor else TextSecondary
         )
     }
 }
