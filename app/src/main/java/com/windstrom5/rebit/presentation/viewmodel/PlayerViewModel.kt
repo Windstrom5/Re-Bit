@@ -206,6 +206,8 @@ class PlayerViewModel(
         viewModelScope.launch {
             observePlaybackStateUseCase().collect { playback ->
                 val track = playback.currentTrack
+                karaokeMicScorer.updatePlayback(playback.positionMs, playback.isPlaying)
+                onKaraokeTick(track, playback.positionMs, playback.isPlaying)
                 if (track != null && track.id != lastLoadedLyricsTrackId) {
                     lastLoadedLyricsTrackId = track.id
                     lastNotifiedLyricLineIndex = -1
@@ -909,25 +911,62 @@ class PlayerViewModel(
         )
     }
 
+    private var karaokeGuideBuilder: com.windstrom5.rebit.playback.ai.KaraokeGuideBuilder? = null
+    private var karaokeGuideJob: kotlinx.coroutines.Job? = null
+    private var karaokeTrackId: Long? = null
+    private var karaokeFinishedTrackId: Long? = null
+
     fun toggleKaraokeMicScoring(context: android.content.Context, enabled: Boolean) {
         settingsRepository.setKaraokeMicScoringEnabled(enabled)
         if (enabled) {
-            karaokeMicScorer.start(
-                context = context,
-                // Was reading aiAudioEngine.getVocalIsolator() — an instance
-                // that never receives real PCM (nothing calls
-                // processPcmBuffer/feedPcmSnapshot on it), so this was
-                // always stuck reporting 0Hz/"--" regardless of what was
-                // playing. The engine that's actually fed live audio is
-                // whichever PlaybackEngine is running DSP right now — see
-                // PlaybackEngine.detectedPitch() — surfaced here through
-                // PlaybackState instead.
-                getReferencePitch = { uiState.value.playback.detectedPitchHz },
-                getReferenceNote = { uiState.value.playback.detectedMusicalNote }
-            )
+            if (karaokeGuideBuilder == null) {
+                karaokeGuideBuilder = com.windstrom5.rebit.playback.ai.KaraokeGuideBuilder(context.applicationContext, stemExtractor)
+            }
+            karaokeMicScorer.start(context)
+            uiState.value.playback.currentTrack?.let { startKaraokeSong(it) }
         } else {
             karaokeMicScorer.stop()
+            karaokeGuideJob?.cancel()
         }
+    }
+
+    /** Builds (or loads) the song's melody guide; the scorer starts once it's ready. */
+    private fun startKaraokeSong(track: com.windstrom5.rebit.domain.model.AudioTrackModel) {
+        val builder = karaokeGuideBuilder ?: return
+        karaokeTrackId = track.id
+        karaokeFinishedTrackId = null
+        karaokeMicScorer.clearGuide()
+        karaokeGuideJob?.cancel()
+        karaokeGuideJob = viewModelScope.launch {
+            builder.build(track).collect { karaokeMicScorer.setGuideProgress(it) }
+        }
+    }
+
+    /** Song changes and song end while scoring: finish the score, start the next song's. */
+    private fun onKaraokeTick(track: com.windstrom5.rebit.domain.model.AudioTrackModel?, positionMs: Long, isPlaying: Boolean) {
+        if (!karaokeMicScorer.scoreState.value.isMicActive || track == null) return
+        if (track.id != karaokeTrackId) {
+            if (karaokeTrackId != null && karaokeFinishedTrackId != karaokeTrackId) karaokeMicScorer.finish()
+            startKaraokeSong(track)
+            return
+        }
+        val atEnd = track.durationMs > 0 && positionMs >= track.durationMs - 1500
+        if (atEnd && !isPlaying && karaokeFinishedTrackId != track.id) {
+            karaokeFinishedTrackId = track.id
+            karaokeMicScorer.finish()
+        }
+    }
+
+    /** Show the result now (the "finish" button). */
+    fun finishKaraokeSong() {
+        karaokeFinishedTrackId = karaokeTrackId
+        karaokeMicScorer.finish()
+    }
+
+    fun dismissKaraokeResult() = karaokeMicScorer.dismissResult()
+
+    fun setKaraokeLatency(ms: Long) {
+        karaokeMicScorer.latencyMs = ms
     }
 
     fun resetKaraokeScore() {

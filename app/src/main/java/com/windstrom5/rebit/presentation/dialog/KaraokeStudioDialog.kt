@@ -131,7 +131,14 @@ fun KaraokeStudioDialog(
     onSeekTo: (Long) -> Unit = {},
     onFindLyrics: () -> Unit = {},
     lyricsProvider: com.windstrom5.rebit.domain.model.LyricsProvider = com.windstrom5.rebit.domain.model.LyricsProvider.AUTO,
-    onImportLrc: () -> Unit = {}
+    onImportLrc: () -> Unit = {},
+    karaokeGuide: com.windstrom5.rebit.karaoke.MelodyGuide? = null,
+    karaokePositionMs: () -> Long = { 0L },
+    karaokeTrace: () -> List<Pair<Long, Float>> = { emptyList() },
+    karaokeLatencyMs: Long = 150L,
+    onSetKaraokeLatency: (Long) -> Unit = {},
+    onFinishSong: () -> Unit = {},
+    onDismissResult: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -143,6 +150,18 @@ fun KaraokeStudioDialog(
         KaraokeModeType.INSTRUMENTAL_ONLY -> isInstrumentalCached
         KaraokeModeType.VOCAL_ISOLATION -> isAcapellaCached
         KaraokeModeType.OFF -> false
+    }
+
+    scoreState.result?.let { result ->
+        KaraokeResultDialog(
+            result = result,
+            onDismiss = onDismissResult,
+            onSingAgain = {
+                onDismissResult()
+                onResetScore()
+                onSeekTo(0L)
+            }
+        )
     }
 
     Dialog(
@@ -231,7 +250,13 @@ fun KaraokeStudioDialog(
                                     onToggleMicScoring(false)
                                 }
                             },
-                            onResetScore = onResetScore
+                            onResetScore = onResetScore,
+                            guide = karaokeGuide,
+                            positionMs = karaokePositionMs,
+                            trace = karaokeTrace,
+                            latencyMs = karaokeLatencyMs,
+                            onSetLatency = onSetKaraokeLatency,
+                            onFinishSong = onFinishSong
                         )
                     }
                 }
@@ -539,7 +564,13 @@ private fun StudioActionButton(label: String, icon: androidx.compose.ui.graphics
 private fun MicScoringCard(
     scoreState: KaraokeScoreState,
     onToggleMicScoring: (Boolean) -> Unit,
-    onResetScore: () -> Unit
+    onResetScore: () -> Unit,
+    guide: com.windstrom5.rebit.karaoke.MelodyGuide?,
+    positionMs: () -> Long,
+    trace: () -> List<Pair<Long, Float>>,
+    latencyMs: Long,
+    onSetLatency: (Long) -> Unit,
+    onFinishSong: () -> Unit
 ) {
     Card(colors = CardDefaults.cardColors(containerColor = SurfacePanel), shape = RoundedCornerShape(14.dp)) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -564,6 +595,33 @@ private fun MicScoringCard(
             AnimatedVisibility(visible = scoreState.isMicActive) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     HorizontalDivider(color = SurfacePanelHigh)
+
+                    if (!scoreState.guideReady) {
+                        Text(
+                            scoreState.guideMessage.ifBlank { "Preparing the melody guide…" },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextSecondary
+                        )
+                        LinearProgressIndicator(
+                            progress = { scoreState.guidePercent / 100f },
+                            modifier = Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)),
+                            color = SignalBlue,
+                            trackColor = SurfacePanelHigh
+                        )
+                    }
+
+                    KaraokePitchLane(guide = guide, positionMs = positionMs, trace = trace, latencyMs = latencyMs)
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Audio delay", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                        for ((label, ms) in KaraokeLatencyPresets) {
+                            androidx.compose.material3.FilterChip(
+                                selected = latencyMs == ms,
+                                onClick = { onSetLatency(ms) },
+                                label = { Text(label, style = MaterialTheme.typography.labelSmall) }
+                            )
+                        }
+                    }
 
                     if (scoreState.currentLyricText.isNotBlank()) {
                         Column {
@@ -603,7 +661,7 @@ private fun MicScoringCard(
 
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         ScoreStat("Grade", scoreState.currentGrade)
-                        ScoreStat("Score", scoreState.totalScore.toString())
+                        ScoreStat("Score", scoreState.scoreText)
                         ScoreStat("Combo", "x${scoreState.combo}")
                         ScoreStat("Best", "x${scoreState.maxCombo}")
                     }
@@ -614,12 +672,22 @@ private fun MicScoringCard(
                             fontFamily = TelemetryFontFamily,
                             color = TextSecondary
                         )
-                        Text(
-                            "Reset",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = SignalBlue,
-                            modifier = Modifier.clickable(onClick = onResetScore)
-                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                            Text(
+                                "Reset",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = SignalBlue,
+                                modifier = Modifier.clickable(onClick = onResetScore)
+                            )
+                            if (scoreState.guideReady) {
+                                Text(
+                                    "Finish",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = HifiBrass,
+                                    modifier = Modifier.clickable(onClick = onFinishSong)
+                                )
+                            }
+                        }
                     }
                 }
             }

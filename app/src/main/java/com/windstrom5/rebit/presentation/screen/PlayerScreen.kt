@@ -1451,6 +1451,7 @@ fun PlayerScreen(viewModel: PlayerViewModel = koinViewModel()) {
     // ── MODAL 10: AI KARAOKE & VOCAL ISOLATOR STUDIO CONSOLE ──
     if (showKaraokeStudioModal) {
         val context = androidx.compose.ui.platform.LocalContext.current
+        var karaokeLatency by androidx.compose.runtime.remember { androidx.compose.runtime.mutableLongStateOf(viewModel.karaokeMicScorer.latencyMs) }
         KaraokeStudioDialog(
             aiState = state.aiState,
             scoreState = state.karaokeScore,
@@ -1480,7 +1481,17 @@ fun PlayerScreen(viewModel: PlayerViewModel = koinViewModel()) {
             onFindLyrics = {
                 showKaraokeStudioModal = false
                 showLyricsSourceModal = true
-            }
+            },
+            karaokeGuide = viewModel.karaokeMicScorer.guide.takeIf { state.karaokeScore.guideReady },
+            karaokePositionMs = { viewModel.karaokeMicScorer.positionMs() },
+            karaokeTrace = { viewModel.karaokeMicScorer.trace() },
+            karaokeLatencyMs = karaokeLatency,
+            onSetKaraokeLatency = {
+                karaokeLatency = it
+                viewModel.setKaraokeLatency(it)
+            },
+            onFinishSong = { viewModel.finishKaraokeSong() },
+            onDismissResult = { viewModel.dismissKaraokeResult() }
         )
     }
 
