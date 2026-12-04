@@ -20,6 +20,7 @@ dependencies {
     implementation(compose.materialIconsExtended)
     implementation(libs.kotlinx.coroutines.swing)
     implementation(libs.org.json)
+    implementation(libs.onnxruntime)
     testImplementation(libs.junit)
 }
 
@@ -41,9 +42,11 @@ val buildNativeAudio by tasks.registering(Exec::class) {
 
 // Compose packs app resources per OS under <root>/<os-arch>; the DLL goes in windows-x64.
 val nativeResources = layout.buildDirectory.dir("native-resources")
+// The 4-stem Spleeter U-Net (tools/export_spleeter_unet.py) ships next to the DLL.
 val stageNativeAudio by tasks.registering(Sync::class) {
     dependsOn(buildNativeAudio)
     from(nativeDir.file("build/rebit_audio.dll"))
+    from(layout.projectDirectory.file("models/spleeter_4stems_unet.onnx"))
     into(nativeResources.map { it.dir("windows-x64") })
 }
 
@@ -68,3 +71,10 @@ compose.desktop {
 }
 
 tasks.matching { it.name == "prepareAppResources" }.configureEach { dependsOn(stageNativeAudio) }
+
+tasks.test {
+    // Real-song separation check (StemCacheManualTest): ./gradlew :desktop:test -Drebit.sample=<file>
+    System.getProperty("rebit.sample")?.let { systemProperty("rebit.sample", it) }
+    workingDir = projectDir
+    testLogging { showStandardStreams = true }
+}

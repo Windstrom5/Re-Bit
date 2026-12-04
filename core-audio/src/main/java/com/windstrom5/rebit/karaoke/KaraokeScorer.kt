@@ -270,7 +270,7 @@ class KaraokeScorer(private val guide: MelodyGuide, var latencyMs: Long = 150) {
         }
 
         /** Distance in cents ignoring octaves: 0..600. */
-        internal fun foldedCents(a: Float, b: Float): Float = abs(signedFoldedCents(a, b))
+        fun foldedCents(a: Float, b: Float): Float = abs(signedFoldedCents(a, b))
 
         internal fun signedFoldedCents(a: Float, b: Float): Float {
             var d = ((a - b) * 100f) % 1200f

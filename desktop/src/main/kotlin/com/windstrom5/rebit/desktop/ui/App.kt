@@ -11,6 +11,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Equalizer
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Speaker
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationRail
@@ -30,6 +31,7 @@ private enum class Page(val title: String, val icon: ImageVector) {
     STREAMING("Streaming", Icons.Default.Cloud),
     OUTPUT("Output", Icons.Default.Speaker),
     SOUND("Sound", Icons.Default.Equalizer),
+    KARAOKE("Karaoke", Icons.Default.Mic),
 }
 
 @Composable
@@ -49,6 +51,7 @@ fun App(model: AppModel) {
                     Page.STREAMING -> StreamingScreen(model)
                     Page.OUTPUT -> OutputScreen(model)
                     Page.SOUND -> SoundScreen(model)
+                    Page.KARAOKE -> KaraokeScreen(model)
                 }
             }
         }

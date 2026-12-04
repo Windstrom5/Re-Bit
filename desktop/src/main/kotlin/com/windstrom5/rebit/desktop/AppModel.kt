@@ -4,6 +4,7 @@ import com.windstrom5.rebit.desktop.audio.AudioControl
 import com.windstrom5.rebit.desktop.audio.NativeAudio
 import com.windstrom5.rebit.desktop.audio.OutputDevices
 import com.windstrom5.rebit.desktop.audio.OutputTarget
+import com.windstrom5.rebit.desktop.karaoke.DesktopKaraoke
 import com.windstrom5.rebit.desktop.library.Library
 import com.windstrom5.rebit.desktop.player.DesktopPlayer
 import com.windstrom5.rebit.desktop.settings.DesktopSettings
@@ -42,6 +43,8 @@ class AppModel {
         target = { target },
         streams = streaming,
     )
+
+    val karaoke = DesktopKaraoke(player, scope)
 
     init {
         refreshDevices()
