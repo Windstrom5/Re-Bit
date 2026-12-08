@@ -2,139 +2,122 @@ package com.windstrom5.rebit.playback.ai
 
 import android.content.Context
 import android.util.Log
+import com.windstrom5.rebit.separation.SpleeterStems
+import com.windstrom5.rebit.separation.StemSeparator
+import com.windstrom5.rebit.separation.UnetRunner
+import org.tensorflow.lite.Delegate
 import org.tensorflow.lite.Interpreter
+import org.tensorflow.lite.gpu.CompatibilityList
+import org.tensorflow.lite.gpu.GpuDelegate
+import org.tensorflow.lite.nnapi.NnApiDelegate
 import java.io.FileInputStream
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.nio.MappedByteBuffer
 import java.nio.channels.FileChannel
 
 /**
- * Real, trained neural source separation — genuinely different from
- * everything else in playback/ai/. This wraps a TFLite export of Deezer's
- * actual pretrained Spleeter 2-stems checkpoint (MIT licensed), not a DSP
- * heuristic and not an untrained placeholder.
+ * Deezer's pretrained Spleeter 4-stem U-Net (vocals / drums / bass / other), exported
+ * without its STFT by tools/export_spleeter_unet.py so it's plain TFLite ops: it runs on
+ * the GPU delegate, NNAPI or the CPU, in that order of preference, without Flex.
+ * The STFT, masks and inverse STFT around it are core-audio's [StemSeparator], the same
+ * code the desktop app runs (checked against Deezer's TF graph at 62–66 dB SNR).
  *
- * Provenance and verification, stated plainly: the checkpoint was fetched
- * directly from Deezer's own GitHub releases
- * (github.com/deezer/spleeter/releases/download/v1.4.0/2stems.tar.gz) and
- * verified before conversion — ran it on Spleeter's own official test file,
- * confirmed the two outputs sum back to the original mix (proper
- * complementary masking, not pass-through) and that their spectral
- * characteristics match vocals vs. accompaniment as expected, and cross-
- * checked output order against Deezer's own source config
- * (instrument_list: ["vocals", "accompaniment"]) — index 0 is vocals, index
- * 1 is accompaniment. The TFLite conversion itself succeeded and was
- * confirmed to require Select TF ops (Flex) — the model computes its own
- * STFT/inverse-STFT internally using complex-number tensors, which core
- * TFLite has no kernels for at all, regardless of input shape (tried fixed
- * shapes specifically to check — made no difference, this is fundamental
- * to the graph, not a conversion-settings issue). What was NOT verified:
- * numeric output of the actual .tflite+Flex inference path itself (this
- * build environment's Python TFLite runtime doesn't have Flex wired up to
- * test locally) — confidence here rests on the original TF1 session
- * (same graph, same weights) working correctly, plus Flex delegate
- * execution being a mature, widely-used TFLite capability for exactly this
- * kind of graph.
- *
- * Trained at 44.1kHz — see [isUsable] for why other sample rates fall back
- * to the DSP path rather than risk feeding the model audio at the wrong
- * effective pitch/timing (this app has no resampler to correct for that).
- *
- * Processes long audio in sequential, non-overlapping chunks (like
- * Spleeter's own reference implementation does for long files) rather than
- * one giant inference call, to keep peak memory bounded on-device. A subtle,
- * known, accepted trade-off: chunk boundaries may have a faint seam, since
- * nothing crossfades across them — worth revisiting with overlap-discard
- * blending if it's audible in practice.
+ * Only in the Full edition (app/src/full/assets); [available] is false in Lite.
  */
-class SpleeterNeuralSeparator(private val context: Context) {
+class SpleeterNeuralSeparator(private val context: Context) : UnetRunner, AutoCloseable {
 
     private var interpreter: Interpreter? = null
-    private var loadAttempted = false
+    private var delegate: Delegate? = null
+    private var backend = 0
+    private var outputOrder = IntArray(0)   // TFLite output index for each SpleeterStems.FOUR stem
+    private val input = direct(FLOATS)
+    private val outputs = List(4) { direct(FLOATS) }
 
-    val isModelLoaded: Boolean
-        get() = interpreter != null
+    /** Which backend is running, for the progress text. */
+    var backendName: String = "CPU"
+        private set
 
-    /** Only meaningful at exactly the model's trained sample rate and for
-     *  stereo sources — see class doc comment for why. */
-    fun isUsable(sampleRateHz: Int, channels: Int): Boolean =
-        sampleRateHz == TRAINED_SAMPLE_RATE_HZ && channels == 2 && ensureLoaded()
+    val available: Boolean
+        get() = context.assets.list("models")?.contains(MODEL) == true
+
+    /** A fresh [StemSeparator] for one track; null when the model can't load. */
+    fun newSeparator(onOutput: (List<FloatArray>) -> Unit): StemSeparator? =
+        if (ensureLoaded()) StemSeparator(this, 4, onOutput) else null
 
     private fun ensureLoaded(): Boolean {
-        if (loadAttempted) return interpreter != null
-        loadAttempted = true
-        interpreter = try {
-            val afd = context.assets.openFd(MODEL_ASSET_PATH)
-            val buffer: MappedByteBuffer = FileInputStream(afd.fileDescriptor).use { fis ->
-                fis.channel.map(FileChannel.MapMode.READ_ONLY, afd.startOffset, afd.declaredLength)
-            }
-            // No special Flex registration needed here — having
-            // tensorflow-lite-select-tf-ops on the classpath is sufficient;
-            // it registers its delegate automatically for graphs that need it.
-            Interpreter(buffer, Interpreter.Options())
-        } catch (e: Throwable) {
-            // Missing asset, missing Flex dependency at runtime, or any
-            // other load failure — degrade to the DSP path rather than
-            // crash stem extraction. Logged once, not per chunk.
-            Log.w(TAG, "Spleeter model unavailable, on-device neural separation disabled: ${e.message}", e)
-            null
+        if (interpreter != null) return true
+        while (backend < BACKENDS.size) {
+            if (tryLoad(BACKENDS[backend])) return true
+            backend++
         }
-        return interpreter != null
+        return false
     }
 
-    /**
-     * Separates one chunk of interleaved stereo float PCM ([-1, 1] range,
-     * L/R/L/R/...) into vocals and accompaniment, same interleaved format.
-     * Returns null if the model isn't usable — caller should fall back to
-     * the DSP path. Chunk length is whatever the caller passes; see
-     * [CHUNK_SECONDS] for the size this is actually called with in practice.
-     */
-    fun separateChunk(interleavedStereo: FloatArray, sampleRateHz: Int): Pair<FloatArray, FloatArray>? {
-        val interp = interpreter ?: return null
-        val frameCount = interleavedStereo.size / 2
-        if (frameCount == 0) return FloatArray(0) to FloatArray(0)
+    private fun tryLoad(kind: String): Boolean = try {
+        val options = Interpreter.Options()
+        val d: Delegate? = when (kind) {
+            "GPU" -> if (CompatibilityList().isDelegateSupportedOnThisDevice) GpuDelegate() else null
+            "NNAPI" -> NnApiDelegate()
+            else -> null
+        }
+        if (kind != "CPU" && d == null) error("$kind not supported here")
+        if (d != null) options.addDelegate(d) else options.setNumThreads(Runtime.getRuntime().availableProcessors().coerceAtMost(4))
+        val interp = Interpreter(model(), options)
+        outputOrder = IntArray(4) { s ->
+            (0 until interp.outputTensorCount).first { interp.getOutputTensor(it).name().contains(SpleeterStems.FOUR[s]) }
+        }
+        interpreter = interp
+        delegate = d
+        backendName = kind
+        Log.i(TAG, "Spleeter 4-stem U-Net on $kind")
+        true
+    } catch (e: Throwable) {
+        Log.w(TAG, "Spleeter U-Net can't use $kind: ${e.message}")
+        false
+    }
 
-        return try {
-            val input = Array(frameCount) { i -> floatArrayOf(interleavedStereo[i * 2], interleavedStereo[i * 2 + 1]) }
-
-            interp.resizeInput(0, intArrayOf(frameCount, 2))
-            interp.allocateTensors()
-
-            val vocalsOut = Array(frameCount) { FloatArray(2) }
-            val accompanimentOut = Array(frameCount) { FloatArray(2) }
-            // Output index 0 = vocals, 1 = accompaniment — see class doc
-            // comment for how that ordering was verified.
-            val outputs: MutableMap<Int, Any> = mutableMapOf(0 to vocalsOut, 1 to accompanimentOut)
-            interp.runForMultipleInputsOutputs(arrayOf<Any>(input), outputs)
-
-            val vocalsInterleaved = FloatArray(frameCount * 2)
-            val accompInterleaved = FloatArray(frameCount * 2)
-            for (i in 0 until frameCount) {
-                vocalsInterleaved[i * 2] = vocalsOut[i][0]
-                vocalsInterleaved[i * 2 + 1] = vocalsOut[i][1]
-                accompInterleaved[i * 2] = accompanimentOut[i][0]
-                accompInterleaved[i * 2 + 1] = accompanimentOut[i][1]
-            }
-            vocalsInterleaved to accompInterleaved
-        } catch (e: Throwable) {
-            Log.w(TAG, "Neural separation failed for a chunk (${frameCount} frames), falling back for this chunk: ${e.message}", e)
-            null
+    private fun model(): MappedByteBuffer {
+        val afd = context.assets.openFd("models/$MODEL")
+        return FileInputStream(afd.fileDescriptor).use {
+            it.channel.map(FileChannel.MapMode.READ_ONLY, afd.startOffset, afd.declaredLength)
         }
     }
 
-    fun close() {
+    override fun run(mix: FloatArray): List<FloatArray> {
+        while (true) {
+            val interp = interpreter ?: error("Spleeter model unavailable")
+            try {
+                input.rewind()
+                input.asFloatBuffer().put(mix)
+                val outMap = HashMap<Int, Any>()
+                for (s in 0 until 4) outMap[outputOrder[s]] = outputs[s].also { it.rewind() }
+                interp.runForMultipleInputsOutputs(arrayOf(input), outMap)
+                return outputs.map { b -> FloatArray(FLOATS).also { b.rewind(); b.asFloatBuffer().get(it) } }
+            } catch (e: Throwable) {
+                // A delegate can accept the model and still fail when it runs: step down a backend.
+                Log.w(TAG, "U-Net failed on $backendName, falling back: ${e.message}")
+                close()
+                backend++
+                if (!ensureLoaded()) throw e
+            }
+        }
+    }
+
+    override fun close() {
         interpreter?.close()
         interpreter = null
+        (delegate as? AutoCloseable)?.close()
+        delegate = null
     }
 
     companion object {
         private const val TAG = "SpleeterNeuralSeparator"
-        private const val MODEL_ASSET_PATH = "models/spleeter_2stems.tflite"
-        const val TRAINED_SAMPLE_RATE_HZ = 44100
+        const val MODEL = "spleeter_4stems_unet.tflite"
+        private val BACKENDS = listOf("GPU", "NNAPI", "CPU")
+        private const val FLOATS = StemSeparator.T * StemSeparator.F * 2
 
-        /** Non-overlapping chunk size for long-file processing — bounds peak
-         *  memory instead of running inference on an entire song at once.
-         *  30s balances per-chunk TFLite call overhead against memory use;
-         *  see class doc comment for the boundary-seam trade-off this implies. */
-        const val CHUNK_SECONDS = 30
+        private fun direct(floats: Int): ByteBuffer =
+            ByteBuffer.allocateDirect(floats * 4).order(ByteOrder.nativeOrder())
     }
 }

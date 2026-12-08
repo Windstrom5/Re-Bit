@@ -29,9 +29,9 @@ android {
         applicationId = "com.windstrom5.rebit"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
+        versionCode = 3
         // First public beta. Bump versionCode on every release; keep "-beta.N" until 1.0.0 final.
-        versionName = "1.0.0-beta.2"
+        versionName = "1.0.0-beta.3"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -48,8 +48,8 @@ android {
     }
 
     // Two editions of the same app:
-    //  full: includes the on-device neural vocal separator (Spleeter model + TensorFlow Select ops).
-    //  lite: leaves those out (~100 MB lighter). Vocal/karaoke separation still works through the built-in
+    //  full: includes the on-device 4-stem neural separator (Spleeter U-Net, src/full/assets).
+    //  lite: leaves it out (~80 MB lighter). Vocal/karaoke separation still works through the built-in
     //        signal-processing path; the app falls back to it when the neural model isn't present.
     flavorDimensions += "edition"
     productFlavors {
@@ -170,14 +170,9 @@ dependencies {
 
     // TensorFlow Lite AI Suite (On-Device Neural Engine)
     implementation(libs.tensorflow.lite)
-    // Required for SpleeterNeuralSeparator's model — it computes its own
-    // STFT/inverse-STFT internally using complex-number ops that core TFLite
-    // has no kernels for at all, so Select TF ops (the "Flex" delegate) is
-    // load-bearing here, not optional. No code needs to reference this
-    // directly — having it on the classpath is what makes the Flex delegate
-    // auto-register for graphs that need it. This is also the main cost of
-    // that model: this single dependency adds roughly 20-40MB to the app.
-    "fullImplementation"(libs.tensorflow.lite.select.tf.ops)
+    // GPU delegate for the 4-stem Spleeter U-Net (NNAPI is built into tensorflow-lite).
+    implementation(libs.tensorflow.lite.gpu)
+    implementation(libs.tensorflow.lite.gpu.api)
     implementation(libs.tensorflow.lite.support)
 
     // Japanese morphological analysis for LyricsRomanizer — real dictionary-

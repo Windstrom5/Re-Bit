@@ -45,7 +45,11 @@ class ExternalStemResolver(private val context: Context) {
 
     fun resolve(track: AudioTrackModel, mode: KaraokeModeType): ResolvedStem? {
         if (mode == KaraokeModeType.OFF) return null
-        val suffixes = if (mode == KaraokeModeType.VOCAL_ISOLATION) vocalSuffixes else instrumentalSuffixes
+        val suffixes = when (mode) {
+            KaraokeModeType.VOCAL_ISOLATION -> vocalSuffixes
+            KaraokeModeType.INSTRUMENTAL_ONLY -> instrumentalSuffixes
+            else -> listOf("_${mode.stem}")   // Demucs' own drums / bass / other names
+        }
 
         return try {
             val uri = Uri.parse(track.filePath)

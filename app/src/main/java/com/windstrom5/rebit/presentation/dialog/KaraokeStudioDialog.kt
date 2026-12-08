@@ -117,6 +117,8 @@ fun KaraokeStudioDialog(
     onResetScore: () -> Unit,
     isPlayingExternalStudioStem: Boolean = false,
     isInstrumentalCached: Boolean = false,
+    isStemCached: (KaraokeModeType) -> Boolean = { false },
+    fourStemsAvailable: Boolean = false,
     isAcapellaCached: Boolean = false,
     cacheSizeBytes: Long = 0L,
     stemProgress: StemExtractionProgress? = null,
@@ -150,6 +152,7 @@ fun KaraokeStudioDialog(
         KaraokeModeType.INSTRUMENTAL_ONLY -> isInstrumentalCached
         KaraokeModeType.VOCAL_ISOLATION -> isAcapellaCached
         KaraokeModeType.OFF -> false
+        else -> isStemCached(aiState.karaokeModeType)
     }
 
     scoreState.result?.let { result ->
@@ -209,6 +212,7 @@ fun KaraokeStudioDialog(
 
                 ModeSelectorCard(
                     currentMode = aiState.karaokeModeType,
+                    fourStems = fourStemsAvailable,
                     onSetKaraokeMode = onSetKaraokeMode
                 )
 
@@ -229,6 +233,8 @@ fun KaraokeStudioDialog(
                             mode = aiState.karaokeModeType,
                             isInstrumentalCached = isInstrumentalCached,
                             isAcapellaCached = isAcapellaCached,
+                            isOtherStemCached = isStemCached(aiState.karaokeModeType),
+                            onExtractOther = { onSetKaraokeMode(aiState.karaokeModeType) },
                             cacheSizeBytes = cacheSizeBytes,
                             stemProgress = stemProgress,
                             onExtractInstrumental = onExtractInstrumental,
@@ -335,7 +341,7 @@ private fun QualityTierCard(isActive: Boolean, isExternalStudioStem: Boolean, is
 }
 
 @Composable
-private fun ModeSelectorCard(currentMode: KaraokeModeType, onSetKaraokeMode: (KaraokeModeType) -> Unit) {
+private fun ModeSelectorCard(currentMode: KaraokeModeType, fourStems: Boolean, onSetKaraokeMode: (KaraokeModeType) -> Unit) {
     Card(colors = CardDefaults.cardColors(containerColor = SurfacePanel), shape = RoundedCornerShape(14.dp)) {
         Column(modifier = Modifier.padding(14.dp)) {
             Text("Mode", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
@@ -355,6 +361,22 @@ private fun ModeSelectorCard(currentMode: KaraokeModeType, onSetKaraokeMode: (Ka
                 }
                 ModeChip("Acapella", currentMode == KaraokeModeType.VOCAL_ISOLATION, Modifier.weight(1f)) {
                     onSetKaraokeMode(KaraokeModeType.VOCAL_ISOLATION)
+                }
+            }
+            if (fourStems) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text("Solo one instrument (4-stem AI)", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(SurfacePanelHigh),
+                    horizontalArrangement = Arrangement.SpaceEvenly
+                ) {
+                    listOf(KaraokeModeType.DRUMS_ONLY to "Drums", KaraokeModeType.BASS_ONLY to "Bass", KaraokeModeType.OTHER_ONLY to "Other").forEach { (m, label) ->
+                        ModeChip(label, currentMode == m, Modifier.weight(1f)) { onSetKaraokeMode(m) }
+                    }
                 }
             }
         }
@@ -485,6 +507,8 @@ private fun StudioStemCard(
     mode: KaraokeModeType,
     isInstrumentalCached: Boolean,
     isAcapellaCached: Boolean,
+    isOtherStemCached: Boolean,
+    onExtractOther: () -> Unit,
     cacheSizeBytes: Long,
     stemProgress: StemExtractionProgress?,
     onExtractInstrumental: () -> Unit,
@@ -492,14 +516,22 @@ private fun StudioStemCard(
     onClearStemCache: () -> Unit,
     onDismissStemProgress: () -> Unit
 ) {
-    val isCached = if (mode == KaraokeModeType.VOCAL_ISOLATION) isAcapellaCached else isInstrumentalCached
-    val onExtract = if (mode == KaraokeModeType.VOCAL_ISOLATION) onExtractAcapella else onExtractInstrumental
+    val isCached = when (mode) {
+        KaraokeModeType.VOCAL_ISOLATION -> isAcapellaCached
+        KaraokeModeType.INSTRUMENTAL_ONLY -> isInstrumentalCached
+        else -> isOtherStemCached
+    }
+    val onExtract = when (mode) {
+        KaraokeModeType.VOCAL_ISOLATION -> onExtractAcapella
+        KaraokeModeType.INSTRUMENTAL_ONLY -> onExtractInstrumental
+        else -> onExtractOther
+    }
 
     Card(colors = CardDefaults.cardColors(containerColor = SurfacePanel), shape = RoundedCornerShape(14.dp)) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("On-device pre-render", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
             Text(
-                "Renders once and caches the result, instead of processing live every time you play this track. Uses a real trained neural model (Spleeter, on-device) when your device and this track's format support it — genuinely good separation, not a DSP approximation; falls back to the same live filter as Enhanced mode, just pre-computed, for tracks it can't (mono sources, or anything not at 44.1kHz). For the best possible quality regardless of format, the desktop Studio Quality workflow (tools/README_DEMUCS.md) still wins when available — that's picked up automatically and this section becomes unnecessary for it.",
+                "Renders once and caches the result. The Full edition splits the song with a trained 4-stem model (Spleeter: vocals, drums, bass, other) on your GPU or NPU, any sample rate; Lite uses the signal-processing filter instead. Demucs stems placed next to the song (tools/README_DEMUCS.md) still win when present.",
                 style = MaterialTheme.typography.bodySmall, color = TextSecondary
             )
 

@@ -146,6 +146,8 @@ fun HomeScreen(
         )
     }
 
+    com.windstrom5.rebit.presentation.dialog.AppUpdatePrompts(settingsRepository, blocked = showTutorial)
+
     val greeting = remember { StatsMath.greeting(Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) }
     var confirmReset by remember { mutableStateOf(false) }
 

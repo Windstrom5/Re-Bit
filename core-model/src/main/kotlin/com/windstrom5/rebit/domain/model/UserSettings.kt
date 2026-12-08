@@ -65,10 +65,17 @@ enum class ReplayGainMode(val label: String) {
     ALBUM("Album Dynamic Range")
 }
 
-enum class KaraokeModeType(val label: String) {
-    INSTRUMENTAL_ONLY("Pure Instrumental (AI Vocal Suppress)"),
-    VOCAL_ISOLATION("Acapella (Solo Vocal Isolate)"),
-    OFF("Standard Stereo")
+/** [stem] names the cached stem file; drums / bass / other need the 4-stem model (Full). */
+enum class KaraokeModeType(val label: String, val stem: String?) {
+    INSTRUMENTAL_ONLY("Pure Instrumental (AI Vocal Suppress)", "instrumental"),
+    VOCAL_ISOLATION("Acapella (Solo Vocal Isolate)", "acapella"),
+    DRUMS_ONLY("Drums only", "drums"),
+    BASS_ONLY("Bass only", "bass"),
+    OTHER_ONLY("Other instruments only", "other"),
+    OFF("Standard Stereo", null);
+
+    /** Only a separated stem can play this mode; there's no live DSP version. */
+    val needsStem: Boolean get() = this == DRUMS_ONLY || this == BASS_ONLY || this == OTHER_ONLY
 }
 
 enum class DsdRemasterTarget(val label: String, val multiplier: Int) {

@@ -39,6 +39,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -62,6 +63,28 @@ class PlaybackController(
     private val streamResolver: com.windstrom5.rebit.streaming.StreamSourceResolver? = null
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    /** One transport op (start/stop/seek/pause/resume/skip) at a time. Without it, rapid
+     *  Next taps interleave inside start(): two engines get started, the older one is
+     *  orphaned and keeps playing, and Pause only stops the newer one. */
+    private val transportLock = kotlinx.coroutines.sync.Mutex()
+    /** Bumped by every transport request, so a skip still waiting for the lock can tell
+     *  it was superseded and drop out instead of playing each skipped track in turn. */
+    private val transportGen = java.util.concurrent.atomic.AtomicLong()
+
+    private object TransportLockHeld : kotlin.coroutines.AbstractCoroutineContextElement(Key) {
+        object Key : kotlin.coroutines.CoroutineContext.Key<TransportLockHeld>
+    }
+
+    /** Runs [block] holding [transportLock]; reentrant, since start → startWithDecoder → stop nest.
+     *  With [onlyIfGen], skips [block] (returns null) if a newer request arrived while waiting. */
+    private suspend fun <T> locked(onlyIfGen: Long? = null, block: suspend () -> T): T? {
+        if (kotlin.coroutines.coroutineContext[TransportLockHeld.Key] != null) return block()
+        val gen = onlyIfGen ?: transportGen.incrementAndGet()
+        return transportLock.withLock {
+            if (onlyIfGen != null && transportGen.get() != gen) null
+            else withContext(TransportLockHeld) { block() }
+        }
+    }
     /** Finds a real, externally-separated stem for the current track — see its
      *  own doc comment. Constructed here (not injected) since it needs nothing
      *  but [context], the same pattern PlaybackIntegrityEngine etc. don't need. */
@@ -137,7 +160,7 @@ class PlaybackController(
         engineType: EngineType,
         dac: DacProfile?,
         initialPositionMs: Long = 0L
-    ): Long {
+    ): Long = locked {
         // seekTo() restarts from lastTrack, so keep the stream:// original — the
         // re-resolve it triggers is an instant cache hit, not a second download.
         lastTrack = requestedTrack
@@ -168,8 +191,7 @@ class PlaybackController(
                 external.uri to external.format
             } else {
                 val stemDir = java.io.File(context.externalCacheDir ?: context.cacheDir, "stem_cache")
-                val prefix = if (settings.karaokeModeType == KaraokeModeType.INSTRUMENTAL_ONLY) "instrumental" else "acapella"
-                val file = java.io.File(stemDir, "stem_${track.id}_$prefix.wav")
+                val file = java.io.File(stemDir, "stem_${track.id}_${settings.karaokeModeType.stem}.wav")
                 if (file.exists() && file.length() > 44) {
                     android.net.Uri.fromFile(file).toString() to AudioFileFormat.WAV
                 } else null
@@ -203,7 +225,7 @@ class PlaybackController(
             PlaybackConfig.DEFAULT_BUFFER_BYTES
         }
 
-        return startWithDecoder(
+        startWithDecoder(
             decoder, effectiveFilePath, engineType, dac, track.id.takeIf { it != 0L },
             initialBufferSizeBytes = effectiveBufferSize,
             track = track, totalBytesExpected = expectedPcmBytes,
@@ -212,7 +234,7 @@ class PlaybackController(
             isPlayingCachedStem = (resolvedFile != null),
             isPlayingExternalStudioStem = isExternalStudioStem
         )
-    }
+    }!!
 
     /**
      * For stream:// tracks, buffers the remote FLAC and swaps in the local file URI
@@ -240,9 +262,11 @@ class PlaybackController(
      * jump — a fine trade for correctness over a still-fairly-fast seek.
      */
     suspend fun seekTo(positionMs: Long) {
-        val track = lastTrack ?: return
-        val clamped = positionMs.coerceIn(0L, track.durationMs.takeIf { it > 0L } ?: positionMs)
-        start(track, lastEngineType, lastDac, initialPositionMs = clamped)
+        locked {
+            val track = lastTrack ?: return@locked
+            val clamped = positionMs.coerceIn(0L, track.durationMs.takeIf { it > 0L } ?: positionMs)
+            start(track, lastEngineType, lastDac, initialPositionMs = clamped)
+        }
     }
 
     /**
@@ -280,15 +304,18 @@ class PlaybackController(
      * restart playback behind the user's back.
      */
     suspend fun pause() {
-        if (!_state.value.isPlaying) return
-        stop(stopService = false, isPausedOverride = true)
+        locked {
+            if (_state.value.isPlaying) stop(stopService = false, isPausedOverride = true)
+        }
     }
 
     /** Resumes from wherever [pause] left off. A no-op if not currently paused. */
     suspend fun resume() {
-        if (!_state.value.isPaused) return
-        val track = lastTrack ?: return
-        start(track, lastEngineType, lastDac, initialPositionMs = _state.value.positionMs)
+        locked {
+            if (!_state.value.isPaused) return@locked
+            val track = lastTrack ?: return@locked
+            start(track, lastEngineType, lastDac, initialPositionMs = _state.value.positionMs)
+        }
     }
 
     suspend fun nextTrack() = advanceQueue(+1)
@@ -319,13 +346,24 @@ class PlaybackController(
     }
 
     private suspend fun advanceQueue(direction: Int) {
-        val q = _queue.value
-        if (!q.hasQueue) return
-        val newPosition = (q.playPosition + direction + q.playOrder.size) % q.playOrder.size
-        val queueIndex = q.playOrder[newPosition]
-        val track = q.tracks.getOrNull(queueIndex) ?: return
-        _queue.value = q.copy(playPosition = newPosition)
-        start(track, lastEngineType, lastDac)
+        // Move the queue position right away (atomically), so every rapid tap counts even
+        // while an earlier start() still holds the lock; only the newest skip then plays.
+        var track: AudioTrackModel? = null
+        _queue.update { q ->
+            track = null
+            if (!q.hasQueue) return@update q
+            val newPosition = (q.playPosition + direction + q.playOrder.size) % q.playOrder.size
+            track = q.tracks.getOrNull(q.playOrder[newPosition])
+            if (track == null) q else q.copy(playPosition = newPosition)
+        }
+        val target = track ?: return
+        locked(onlyIfGen = transportGen.incrementAndGet()) {
+            // Read the live position, not the one captured above: a gapless transition or a
+            // later tap may have moved it, and that's the track the person is looking at.
+            val q = _queue.value
+            val live = q.playOrder.getOrNull(q.playPosition)?.let { q.tracks.getOrNull(it) } ?: target
+            start(live, lastEngineType, lastDac)
+        }
     }
 
     /** Called when a track finishes naturally (not a manual stop) — advances to
@@ -384,7 +422,7 @@ class PlaybackController(
         initialPositionMs: Long = 0L,
         isPlayingCachedStem: Boolean = false,
         isPlayingExternalStudioStem: Boolean = false
-    ): Long {
+    ): Long = locked {
         stop(stopService = false) // ensure a clean slate (leave the foreground service running — we're about to restart it below anyway)
 
         // decoder.open() does blocking I/O and, for FLAC, a MediaCodec warm-up loop
@@ -627,8 +665,8 @@ class PlaybackController(
             }
         }
 
-        return sessionId
-    }
+        sessionId
+    }!!
 
     /**
      * @param stopService Whether to also tear down the actual Android Service.
@@ -652,7 +690,7 @@ class PlaybackController(
      *   was causing Compose to hit the `else → replayCurrentTrack()` branch
      *   and restart playback behind the user's back.
      */
-    suspend fun stop(stopService: Boolean = true, isPausedOverride: Boolean = false) {
+    suspend fun stop(stopService: Boolean = true, isPausedOverride: Boolean = false) { locked {
         // Immediately mark as not-playing so any concurrent Compose recompose
         // sees the correct state even before the engine is fully torn down.
         _state.value = _state.value.copy(
@@ -721,7 +759,7 @@ class PlaybackController(
             gaplessNextReady = false,
             limiterReductionDb = 0f
         )
-    }
+    } }
 
     /**
      * DoP (bit-perfect DSD) only when it can actually reach a DoP DAC: USB Direct, DoP or native

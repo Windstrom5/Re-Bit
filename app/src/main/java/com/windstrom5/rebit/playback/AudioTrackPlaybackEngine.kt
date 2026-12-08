@@ -352,7 +352,7 @@ class AudioTrackPlaybackEngine(
         }
         karaokeWasActive = karaokeActive && stereo
         if (karaokeActive && stereo) {
-            if (!isPlayingCachedStem) {
+            if (!isPlayingCachedStem && !s.karaokeModeType.needsStem) {
                 vocalIsolator.processFloats(
                     floats = x, sampleRate = outRate, mode = s.karaokeModeType,
                     strength = s.karaokeVocalSuppressionStrength, preserveBass = s.karaokeBassPreservation,

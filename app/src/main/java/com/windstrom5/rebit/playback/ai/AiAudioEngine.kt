@@ -101,6 +101,8 @@ class AiAudioEngine(context: Context? = null) {
         }
         if (state.karaokeModeEnabled && state.karaokeModeType != KaraokeModeType.OFF) {
             if (!state.isStemCachedActive) {
+                // Drums / bass / other exist only as separated stems; no live DSP version.
+                if (state.karaokeModeType.needsStem) return
                 // Real-time live DSP vocal separation when no cached stem exists
                 vocalIsolator.process(
                     pcm = pcm,

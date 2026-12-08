@@ -10,7 +10,11 @@ import com.windstrom5.rebit.domain.repository.AudioLibraryRepository
 import com.windstrom5.rebit.playback.FlacDecoder
 import com.windstrom5.rebit.playback.WavDecoder
 import kotlinx.coroutines.Dispatchers
+import com.windstrom5.rebit.playback.dsp.PcmCodec
+import com.windstrom5.rebit.playback.dsp.SincResampler
+import com.windstrom5.rebit.separation.StemSeparator
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import java.io.File
@@ -27,13 +31,12 @@ data class StemExtractionProgress(
 
 /**
  * On-device stem extractor. Two tiers, chosen automatically per track:
- *  - Neural (preferred when usable): [SpleeterNeuralSeparator] — a real
- *    trained model, genuinely good separation. Only usable at its trained
- *    44.1kHz and for stereo sources — see that class's doc comment.
- *  - DSP fallback: [AiVocalIsolator] run in a non-real-time batch pass —
- *    used for any track the neural tier can't handle (wrong sample rate,
- *    mono, or the model failing to load at all), and per-chunk if neural
- *    inference itself fails partway through a track.
+ *  - Neural (Full edition): [SpleeterNeuralSeparator], Deezer's 4-stem model on the GPU,
+ *    NNAPI or CPU. One pass writes every stem (acapella, drums, bass, other, instrumental),
+ *    so switching between them afterwards is instant. Any sample rate and mono work: the
+ *    audio is resampled to the model's 44.1 kHz and back.
+ *  - DSP fallback (Lite, or the model failing to load): [AiVocalIsolator] in a batch pass,
+ *    instrumental / acapella only.
  */
 class AiStemExtractor(
     private val context: Context? = null,
@@ -70,24 +73,28 @@ class AiStemExtractor(
         val channels = pcmFormat.channels
         val bitDepth = pcmFormat.bitDepth
 
-        val useNeural = neuralSeparator?.isUsable(sampleRate, channels) == true
+        val useNeural = neuralSeparator?.available == true
+        if (useNeural) {
+            separateAllStems(ctx, track, mode, decoder, sampleRate, channels, bitDepth)
+            return@flow
+        }
+        if (mode.needsStem) {
+            decoder.close()
+            emit(StemExtractionProgress(0, "Drums, bass and other need the Full edition's 4-stem model", isCompleted = true, error = "4-stem model not in this edition"))
+            return@flow
+        }
         emit(
-            StemExtractionProgress(
-                0,
-                if (useNeural) "Initializing on-device neural separator (Spleeter)..."
-                else "Initializing on-device stem extractor..."
-            )
+            StemExtractionProgress(0, "Initializing on-device stem extractor...")
         )
 
         // Prepare app cache directory (kept in private cache, not in music folder)
         val outputDir = File(ctx.externalCacheDir ?: ctx.cacheDir, "stem_cache").apply {
             if (!exists()) mkdirs()
         }
-        val prefix = if (mode == KaraokeModeType.INSTRUMENTAL_ONLY) "instrumental" else "acapella"
-        val outputFile = File(outputDir, "stem_${track.id}_$prefix.wav")
-        val tempFile = File(outputDir, "stem_${track.id}_$prefix.tmp")
+        val outputFile = File(outputDir, "stem_${track.id}_${mode.stem}.wav")
+        val tempFile = File(outputDir, "stem_${track.id}_${mode.stem}.tmp")
 
-        emit(StemExtractionProgress(5, if (useNeural) "Separating with on-device neural model..." else "Rendering to high-speed audio cache..."))
+        emit(StemExtractionProgress(5, "Rendering to high-speed audio cache..."))
 
         var totalBytesWritten = 0L
         val fos = try {
@@ -103,7 +110,7 @@ class AiStemExtractor(
         // the original (lyrics, seeking, A-B loops) that many leading output samples are
         // dropped here, and the tail is recovered with flush() at the end.
         vocalIsolator.reset()
-        var skipFloats = if (useNeural) 0 else vocalIsolator.latencyFrames(sampleRate) * 2
+        var skipFloats = vocalIsolator.latencyFrames(sampleRate) * 2
 
         fun writePcm16(floats: FloatArray) {
             val from = minOf(skipFloats, floats.size)
@@ -119,46 +126,6 @@ class AiStemExtractor(
             }
             fos.write(outBytes)
             totalBytesWritten += outBytes.size
-        }
-
-        // Fixed-size accumulator for the neural path — filled from however
-        // decoder.read() happens to chunk things, flushed as one inference
-        // call once it reaches a full CHUNK_SECONDS window. A plain
-        // FloatArray + fill-index rather than a growable list: this runs
-        // over potentially millions of samples per chunk, and boxing each
-        // one into a List<Float> would be real, needless GC pressure on a
-        // phone CPU for no benefit, since the target size is already known.
-        val chunkFloatTarget = SpleeterNeuralSeparator.CHUNK_SECONDS * sampleRate * 2 // *2: interleaved stereo
-        val pendingBuffer = if (useNeural) FloatArray(chunkFloatTarget) else FloatArray(0)
-        var pendingCount = 0
-
-        fun processNeuralChunk(chunk: FloatArray) {
-            val result = neuralSeparator?.separateChunk(chunk, sampleRate)
-            val outputChunk = if (result != null) {
-                if (mode == KaraokeModeType.INSTRUMENTAL_ONLY) result.second else result.first
-            } else {
-                // This specific chunk's inference failed (see
-                // SpleeterNeuralSeparator.separateChunk's own error
-                // handling) — fall back to the DSP path for just this
-                // chunk rather than failing the whole extraction.
-                vocalIsolator.renderAligned(chunk, sampleRate, mode, strength, true)
-            }
-            writePcm16(outputChunk)
-        }
-
-        fun feedNeuralAccumulator(incoming: FloatArray) {
-            var srcPos = 0
-            while (srcPos < incoming.size) {
-                val spaceLeft = chunkFloatTarget - pendingCount
-                val toCopy = minOf(spaceLeft, incoming.size - srcPos)
-                System.arraycopy(incoming, srcPos, pendingBuffer, pendingCount, toCopy)
-                pendingCount += toCopy
-                srcPos += toCopy
-                if (pendingCount == chunkFloatTarget) {
-                    processNeuralChunk(pendingBuffer.copyOf(chunkFloatTarget))
-                    pendingCount = 0
-                }
-            }
         }
 
         val bytesPerSample = (bitDepth / 8).coerceAtLeast(2)
@@ -213,36 +180,23 @@ class AiStemExtractor(
                     }
                 }
 
-                if (useNeural) {
-                    feedNeuralAccumulator(floats)
-                } else {
-                    vocalIsolator.processFloats(
-                        floats = floats,
-                        sampleRate = sampleRate,
-                        mode = mode,
-                        strength = strength,
-                        preserveBass = true,
-                        keyShiftSemitones = 0
-                    )
-                    writePcm16(floats)
-                }
+                vocalIsolator.processFloats(
+                    floats = floats,
+                    sampleRate = sampleRate,
+                    mode = mode,
+                    strength = strength,
+                    preserveBass = true,
+                    keyShiftSemitones = 0
+                )
+                writePcm16(floats)
 
                 processedFrames += (sampleCount / channels)
                 val percent = minOf(95, 5 + ((processedFrames.toFloat() / totalFrames) * 90).toInt())
                 emit(StemExtractionProgress(percent, "Extracting stems on-device... $percent%"))
             }
 
-            // Flush whatever's left in the neural accumulator — the final
-            // chunk of a track is essentially always shorter than
-            // CHUNK_SECONDS, so this always has something to do when
-            // useNeural is true.
-            if (useNeural && pendingCount > 0) {
-                processNeuralChunk(pendingBuffer.copyOf(pendingCount))
-            }
-            // DSP path: emit the audio still inside the separator so the stem isn't cut short.
-            if (!useNeural) {
-                writePcm16(vocalIsolator.flush(sampleRate, mode, strength, true))
-            }
+            // Emit the audio still inside the separator so the stem isn't cut short.
+            writePcm16(vocalIsolator.flush(sampleRate, mode, strength, true))
 
             fos.flush()
             fos.close()
@@ -260,7 +214,7 @@ class AiStemExtractor(
             emit(
                 StemExtractionProgress(
                     progressPercent = 100,
-                    statusMessage = if (useNeural) "Cached successfully with on-device neural separation!" else "Cached Successfully! (Ready for Instant Playback)",
+                    statusMessage = "Cached Successfully! (Ready for Instant Playback)",
                     isCompleted = true,
                     outputFile = outputFile
                 )
@@ -274,14 +228,90 @@ class AiStemExtractor(
         }
     }.flowOn(Dispatchers.IO)
 
+    /** True when drums / bass / other can be made (Full edition with the 4-stem model). */
+    val hasFourStems: Boolean get() = neuralSeparator?.available == true
+
     /**
-     * Checks if an instrumental or acapella stem is already cached for the given track.
+     * Neural path: separates the whole track once into every stem, each written at the
+     * track's own sample rate (16-bit stereo WAV) so it plays exactly like the original.
+     */
+    private suspend fun FlowCollector<StemExtractionProgress>.separateAllStems(
+        ctx: Context, track: AudioTrackModel, mode: KaraokeModeType,
+        decoder: com.windstrom5.rebit.playback.AudioDecoder, sampleRate: Int, channels: Int, bitDepth: Int,
+    ) {
+        val separatorModel = neuralSeparator!!
+        val dir = File(ctx.externalCacheDir ?: ctx.cacheDir, "stem_cache").apply { mkdirs() }
+        val names = listOf("acapella", "drums", "bass", "other", "instrumental")
+        val temps = names.map { File(dir, "stem_${track.id}_$it.tmp") }
+        val outs = temps.map { FileOutputStream(it).apply { writeWavHeaderPlaceholder(this) } }
+        val written = LongArray(names.size)
+        val back = names.map { SincResampler(2, StemSeparator.SAMPLE_RATE, sampleRate) }
+        fun put(i: Int, f: FloatArray) {
+            val bytes = ByteArray(f.size * 2)
+            for (k in f.indices) {
+                val v = Math.round(f[k] * 32767f).coerceIn(-32768, 32767)
+                bytes[2 * k] = v.toByte()
+                bytes[2 * k + 1] = (v shr 8).toByte()
+            }
+            outs[i].write(bytes)
+            written[i] += bytes.size
+        }
+        fun write(i: Int, stereo44k: FloatArray) = put(i, back[i].process(stereo44k))
+        try {
+            emit(StemExtractionProgress(1, "Loading the 4-stem model..."))
+            val separator = separatorModel.newSeparator { stems ->
+                for (s in 0 until 4) write(s, stems[s])
+                write(4, FloatArray(stems[0].size) { k -> stems[1][k] + stems[2][k] + stems[3][k] })
+            } ?: error("The 4-stem model failed to load")
+            val to44k = SincResampler(2, sampleRate, StemSeparator.SAMPLE_RATE)
+            val ch = channels.coerceAtLeast(1)
+            val buf = ByteArray(16_384 * ch * (bitDepth / 8).coerceAtLeast(1))
+            val totalFrames = (track.durationMs.coerceAtLeast(1) * sampleRate / 1000).toFloat()
+            var frames = 0L
+            var lastPercent = -1
+            while (true) {
+                val n = decoder.read(buf)
+                if (n <= 0) break
+                val x = PcmCodec.toFloat(buf, n, bitDepth)
+                val fr = x.size / ch
+                val stereo = FloatArray(fr * 2) { i -> if (ch == 1) x[i / 2] else x[(i / 2) * ch + (i % 2)] }
+                separator.feed(to44k.process(stereo))
+                frames += fr
+                val percent = minOf(97, 2 + (frames / totalFrames * 95).toInt())
+                if (percent != lastPercent) {
+                    lastPercent = percent
+                    emit(StemExtractionProgress(percent, "Separating 4 stems on ${separatorModel.backendName}... $percent%"))
+                }
+            }
+            separator.feed(to44k.flush())
+            separator.finish()
+            for (i in names.indices) {
+                put(i, back[i].flush())
+                outs[i].close()
+                finalizeWavHeader(temps[i], written[i], sampleRate, 2, 16)
+                val target = File(dir, "stem_${track.id}_${names[i]}.wav")
+                target.delete()
+                temps[i].renameTo(target)
+            }
+            emit(StemExtractionProgress(100, "All 4 stems ready (${separatorModel.backendName})", isCompleted = true,
+                outputFile = File(dir, "stem_${track.id}_${mode.stem}.wav")))
+        } catch (e: Throwable) {
+            Log.e(TAG, "4-stem separation failed: ${e.message}", e)
+            outs.forEach { runCatching { it.close() } }
+            temps.forEach { it.delete() }
+            emit(StemExtractionProgress(0, "Separation failed: ${e.message}", isCompleted = true, error = e.message ?: e.toString()))
+        } finally {
+            runCatching { decoder.close() }
+        }
+    }
+
+    /**
+     * Checks if a stem is already cached for the given track.
      */
     fun getCachedStem(trackId: Long, mode: KaraokeModeType): File? {
         val ctx = context ?: return null
         val outputDir = File(ctx.externalCacheDir ?: ctx.cacheDir, "stem_cache")
-        val prefix = if (mode == KaraokeModeType.INSTRUMENTAL_ONLY) "instrumental" else "acapella"
-        val file = File(outputDir, "stem_${trackId}_$prefix.wav")
+        val file = File(outputDir, "stem_${trackId}_${mode.stem}.wav")
         return if (file.exists() && file.length() > 44) file else null
     }
 

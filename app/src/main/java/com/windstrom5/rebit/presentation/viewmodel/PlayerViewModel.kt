@@ -880,6 +880,8 @@ class PlayerViewModel(
         }
     }
 
+    val hasFourStems: Boolean get() = stemExtractor?.hasFourStems == true
+
     fun isStemCached(mode: com.windstrom5.rebit.domain.model.KaraokeModeType = com.windstrom5.rebit.domain.model.KaraokeModeType.INSTRUMENTAL_ONLY): Boolean {
         val track = uiState.value.playback.currentTrack ?: return false
         val extractor = stemExtractor ?: return false

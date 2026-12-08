@@ -475,7 +475,15 @@ class SettingsRepository(context: Context) {
         prefs.edit().putBoolean(KEY_HAS_COMPLETED_TUTORIAL, completed).apply()
     }
 
+    /** versionCode whose "What's new" was last shown; 0 = never (fresh install or pre-beta.3). */
+    fun lastSeenVersionCode(): Long = prefs.getLong(KEY_LAST_SEEN_VERSION_CODE, 0L)
+
+    fun setLastSeenVersionCode(code: Long) {
+        prefs.edit().putLong(KEY_LAST_SEEN_VERSION_CODE, code).apply()
+    }
+
     companion object {
+        private const val KEY_LAST_SEEN_VERSION_CODE = "last_seen_version_code"
         private const val PREFS_NAME = "bitperfect_user_settings"
         private const val KEY_HAS_COMPLETED_TUTORIAL = "has_completed_tutorial"
         private const val KEY_BUFFER_MODE = "buffer_mode"
